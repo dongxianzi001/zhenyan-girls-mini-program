@@ -1,0 +1,15 @@
+<view class="page admin-categories-page">
+  <view wx:if="{{loading}}" class="status-box">正在加载分类</view>
+  <view wx:elif="{{error}}" class="status-box status-box--error" bindtap="loadCategories">{{error}}，点击重试</view>
+  <block wx:elif="{{categories.length}}">
+    <view wx:for="{{categories}}" wx:key="_id" class="card category-card">
+      <view class="category-main" data-id="{{item._id}}" bindtap="editCategory">
+        <view><text class="category-name">{{item.name}}</text><text class="category-code">{{item.code}}</text></view>
+        <view class="category-meta"><text>排序 {{item.sort}}</text><text class="status-tag {{item.enabled ? 'status-tag--enabled' : 'status-tag--disabled'}}">{{item.enabled ? '已启用' : '已停用'}}</text></view>
+      </view>
+      <view class="category-actions"><text data-id="{{item._id}}" bindtap="editCategory">编辑</text><text data-id="{{item._id}}" bindtap="toggleEnabled">{{item.enabled ? '停用' : '启用'}}</text></view>
+    </view>
+  </block>
+  <view wx:else class="status-box">暂无分类</view>
+  <button class="create-button" bindtap="createCategory">新增分类</button>
+</view>

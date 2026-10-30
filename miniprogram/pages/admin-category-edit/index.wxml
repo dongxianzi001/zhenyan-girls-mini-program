@@ -1,0 +1,11 @@
+<view class="page admin-category-edit-page">
+  <view wx:if="{{loading}}" class="status-box">正在加载分类信息</view>
+  <view wx:else class="card form-card">
+    <view class="form-item"><text class="form-label">分类名称 <text class="required">*</text></text><input class="form-input" value="{{form.name}}" data-field="name" bindinput="updateField" placeholder="例如 护肤" /></view>
+    <view class="form-item"><text class="form-label">分类编码 <text class="required">*</text></text><input class="form-input" value="{{form.code}}" data-field="code" bindinput="updateField" placeholder="例如 skincare" /></view>
+    <text class="form-tip">仅支持英文小写、数字和短横线，且必须唯一</text>
+    <view class="form-item"><text class="form-label">排序值</text><input class="form-input" type="number" value="{{form.sort}}" data-field="sort" bindinput="updateField" placeholder="数值越大越靠前" /></view>
+    <view class="switch-row"><text>启用分类</text><switch checked="{{form.enabled}}" color="#b16e78" bindchange="toggleEnabled" /></view>
+  </view>
+  <button wx:if="{{!loading}}" class="save-button" loading="{{saving}}" disabled="{{saving}}" bindtap="saveCategory">{{isEdit ? '保存分类' : '创建分类'}}</button>
+</view>

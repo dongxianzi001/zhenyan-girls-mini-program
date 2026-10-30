@@ -1,0 +1,46 @@
+{
+  "name": "beauty-project",
+  "private": true,
+  "scripts": {
+    "sync:cloud-shared": "node scripts/sync-cloud-shared.js",
+    "check:cloud-shared": "node scripts/sync-cloud-shared.js --check",
+    "deploy:test-cloudfunctions": "node scripts/deploy-test-cloudfunctions.js",
+    "miniprogram:prepare-review": "node scripts/set-miniprogram-build-target.js production-review",
+    "miniprogram:restore-development": "node scripts/set-miniprogram-build-target.js development",
+    "pretest": "npm run sync:cloud-shared && npm run check:cloud-shared",
+    "test": "npm run test:order-state && npm run test:payment-declaration && npm run test:refund-rejection && npm run test:referral && npm run test:wechat-identity && npm run test:manual-invite && npm run test:first-user-bootstrap && npm run test:receipt-client && npm run test:agent && npm run test:rewards && npm run test:reward-matrix && npm run test:storefront && npm run test:storefront-mode && npm run test:miniprogram-ui-fixes && npm run test:miniprogram-build-target && npm run test:cart && npm run test:home-config && npm run test:plan-conversion && npm run test:replacement && npm run test:replacement-approval && npm run test:preproduction-security && npm run test:environment-isolation && npm run test:admin-settings && npm run test:test-environment-initializer && npm run test:settlement-test-reward && npm run test:replacement-test-scenario && npm run test:inactive-traversal && npm run test:identity-upgrade && npm run test:admin-settlement-test-tool && npm run test:test-cloud-deploy && npm run test:business-center && npm run test:settlement-ui && npm run test:pre-release-p2",
+    "test:order-state": "node tests/order-state/run.js",
+    "test:payment-declaration": "node tests/payment-declaration/run.js",
+    "test:refund-rejection": "node tests/refund-rejection/run.js",
+    "test:referral": "node tests/referral/run.js",
+    "test:wechat-identity": "node tests/wechat-identity/run.js",
+    "test:manual-invite": "node tests/manual-invite/run.js",
+    "test:first-user-bootstrap": "node tests/first-user-bootstrap/run.js",
+    "test:receipt-client": "node tests/receipt-client/run.js",
+    "test:agent": "node tests/agent/run.js",
+    "test:rewards": "node tests/rewards/run.js",
+    "test:reward-matrix": "node tests/reward-matrix/run.js",
+    "test:storefront": "node tests/storefront/run.js",
+    "test:storefront-mode": "node tests/storefront-mode/run.js",
+    "test:miniprogram-ui-fixes": "node tests/miniprogram-ui-fixes/run.js",
+    "test:miniprogram-build-target": "node tests/miniprogram-build-target/run.js",
+    "test:cart": "node tests/cart/run.js",
+    "test:home-config": "node tests/home-config/run.js",
+    "test:plan-conversion": "node tests/plan-conversion/run.js"
+    ,"test:replacement": "node tests/replacement/run.js"
+    ,"test:replacement-approval": "node tests/replacement-approval/run.js"
+    ,"test:preproduction-security": "node tests/preproduction-security/run.js"
+    ,"test:business-center": "node tests/business-center/run.js"
+    ,"test:settlement-ui": "node tests/settlement-ui/run.js"
+    ,"test:environment-isolation": "node tests/environment-isolation/run.js"
+    ,"test:admin-settings": "node tests/admin-settings/run.js"
+    ,"test:test-environment-initializer": "node tests/test-environment-initializer/run.js"
+    ,"test:settlement-test-reward": "node tests/settlement-test-reward/run.js"
+    ,"test:replacement-test-scenario": "node tests/replacement-test-scenario/run.js"
+    ,"test:inactive-traversal": "node tests/inactive-traversal-test/run.js"
+    ,"test:identity-upgrade": "node tests/identity-upgrade-test/run.js"
+    ,"test:admin-settlement-test-tool": "node tests/admin-settlement-test-tool/run.js"
+    ,"test:test-cloud-deploy": "node tests/test-cloud-deploy/run.js"
+    ,"test:pre-release-p2": "node tests/pre-release-p2/run.js"
+  }
+}

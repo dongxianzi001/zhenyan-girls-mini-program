@@ -1,0 +1,10 @@
+<view class="page">
+  <view wx:if="{{loading && !hasLoaded}}" class="team-skeleton"><view></view><view></view></view>
+  <empty-state wx:elif="{{error && !hasLoaded}}" icon="!" title="团队信息加载失败" description="{{error}}" button-text="重新加载" bind:action="loadAgentInfo" />
+  <block wx:else>
+    <view class="team-summary card"><view><text class="summary-value">{{identityText}}</text><text class="summary-label">永久身份</text></view><view><text class="summary-value">{{settlementText}}</text><text class="summary-label">本季度结算等级</text></view></view>
+    <view class="section card metric-card"><text>累计团队有效业绩</text><text class="metric-value">¥{{progress.teamYuan}}</text><text>本季度团队业绩 ¥{{progress.quarterTeamYuan}}</text><text>本季度结算口径业绩 ¥{{progress.quarterSettlementYuan}}</text></view>
+    <view class="section card metric-card"><text wx:if="{{profile.identityLevel === 'MEMBER'}}">有效直属人数：{{progress.qualifiedDirectMembers}} / {{progress.directMemberTarget}}</text><text wx:if="{{profile.identityLevel === 'MEMBER'}}">直属有效订单笔数：{{progress.directOrders}}（不等同于有效直属人数）</text><text wx:if="{{profile.identityLevel === 'MEMBER'}}">累计团队业绩：¥{{progress.teamYuan}} / ¥{{progress.districtTargetYuan}}，满足任意一项可晋级区代</text><text wx:elif="{{profile.identityLevel === 'DISTRICT'}}">累计团队业绩：¥{{progress.teamYuan}} / ¥{{progress.cityTargetYuan}}</text><text wx:elif="{{profile.identityLevel === 'CITY'}}">直属市代及以上：{{progress.directCities}} / {{progress.provinceTarget}}</text><text wx:else>当前已为最高永久身份等级</text></view>
+    <view class="section note">团队业绩只读取系统正式记录，不代表收益或佣金。SINGLE / SPECIAL 统一只计团队业绩和晋级业绩，不参与现金推荐奖励。</view>
+  </block>
+</view>

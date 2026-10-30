@@ -1,0 +1,16 @@
+.custom-tab-bar { position: fixed; z-index: 1000; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-start; min-height: 100rpx; padding: 10rpx 24rpx calc(8rpx + env(safe-area-inset-bottom)); border-top: 1rpx solid #eee7e4; background: rgba(255,255,255,.98); box-shadow: 0 -8rpx 24rpx rgba(91,72,67,.04); }
+.tab-item { position: relative; display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 4rpx; color: #817774; font-size: 21rpx; }
+.tab-item.is-active { color: #985f69; font-weight: 600; }
+.tab-symbol { position: relative; width: 46rpx; height: 46rpx; color: currentColor; }
+.tab-symbol::before, .tab-symbol::after, .tab-symbol-detail::before, .tab-symbol-detail::after { content: ""; position: absolute; box-sizing: border-box; }
+.tab-symbol--home::before { left: 5rpx; top: 18rpx; width: 36rpx; height: 25rpx; border: 4rpx solid currentColor; border-top: 0; border-radius: 2rpx; }
+.tab-symbol--home::after { left: 7rpx; top: 6rpx; width: 31rpx; height: 31rpx; border-top: 4rpx solid currentColor; border-left: 4rpx solid currentColor; transform: rotate(45deg); }
+.tab-symbol--home .tab-symbol-detail::before { left: 20rpx; bottom: 3rpx; width: 9rpx; height: 17rpx; border-left: 4rpx solid currentColor; }
+.tab-symbol--goods::before { left: 5rpx; top: 6rpx; width: 36rpx; height: 36rpx; border: 4rpx solid currentColor; border-radius: 6rpx; }
+.tab-symbol--goods::after { left: 13rpx; top: 16rpx; width: 20rpx; border-top: 4rpx solid currentColor; box-shadow: 0 9rpx 0 currentColor, 0 18rpx 0 currentColor; }
+.tab-symbol--cart::before { left: 8rpx; top: 13rpx; width: 31rpx; height: 23rpx; border: 4rpx solid currentColor; border-top: 0; transform: skew(-6deg); }
+.tab-symbol--cart::after { left: 3rpx; top: 8rpx; width: 13rpx; border-top: 4rpx solid currentColor; }
+.tab-symbol--cart .tab-symbol-detail::before { left: 13rpx; top: 37rpx; width: 6rpx; height: 6rpx; border-radius: 50%; background: currentColor; box-shadow: 19rpx 0 0 currentColor; }
+.tab-symbol--mine::before { left: 14rpx; top: 4rpx; width: 19rpx; height: 19rpx; border: 4rpx solid currentColor; border-radius: 50%; }
+.tab-symbol--mine::after { left: 7rpx; bottom: 2rpx; width: 33rpx; height: 19rpx; border: 4rpx solid currentColor; border-radius: 22rpx 22rpx 7rpx 7rpx; }
+.cart-badge { position: absolute; right: calc(50% - 38rpx); top: 2rpx; min-width: 28rpx; height: 28rpx; padding: 0 5rpx; border-radius: 16rpx; background: #bd626b; color: #fff; font-size: 17rpx; line-height: 28rpx; text-align: center; }

@@ -1,0 +1,10 @@
+{
+  "name": "init-test-environment",
+  "version": "1.0.0",
+  "description": "TEST ONLY deterministic environment initializer",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.18.3",
+    "wx-server-sdk": "~2.4.0"
+  }
+}

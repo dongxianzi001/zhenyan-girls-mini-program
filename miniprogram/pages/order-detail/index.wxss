@@ -1,0 +1,29 @@
+.order-detail-page { padding-bottom: 148rpx; }
+.status-box { color: #817a76; font-size: 26rpx; padding: 150rpx 0; text-align: center; }
+.status-box--error { color: #a35b63; }
+.status-card { display: flex; flex-direction: column; padding: 32rpx 28rpx; }
+.status-title { color: #176d61; font-size: 34rpx; font-weight: 600; }
+.status-title--paid { color: #b47d4d; }
+.status-title--shipped { color: #64869b; }
+.status-title--received { color: #6c8a72; }
+.status-title--closed { color: #817a76; }
+.status-note { color: #817a76; font-size: 24rpx; margin-top: 10rpx; }
+.detail-card { padding: 28rpx; }
+.section-title { font-size: 29rpx; font-weight: 600; margin-bottom: 20rpx; }
+.receiver { display: block; font-size: 27rpx; }
+.address-text { color: #625b57; display: block; font-size: 24rpx; line-height: 1.5; margin-top: 12rpx; }
+.shipping-text, .shipping-time { color: #625b57; display: block; font-size: 25rpx; line-height: 1.6; }
+.shipping-time { color: #817a76; font-size: 22rpx; }
+.product-row { align-items: center; display: flex; padding: 18rpx 0; }
+.product-image { background: #eeeae7; border-radius: 8rpx; flex: none; height: 100rpx; margin-right: 16rpx; width: 100rpx; }
+.product-info { display: flex; flex: 1; flex-direction: column; font-size: 26rpx; min-width: 0; }
+.product-subtitle { color: #817a76; font-size: 22rpx; margin-top: 7rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subtotal { color: #176d61; font-size: 25rpx; margin-left: 12rpx; }
+.package-snapshot { border-top: 1rpx solid #e5ece8; padding-top: 18rpx; }.package-summary,.package-items>view { display:flex;justify-content:space-between;color:#52615c;font-size:24rpx;padding:10rpx 0; }.package-toggle { color:#176d61;font-size:23rpx;padding:14rpx 0;text-align:center; }.package-items { background:#edf5f2;border-radius:8rpx;padding:10rpx 18rpx; }
+.amount-row { color: #625b57; display: flex; font-size: 26rpx; justify-content: space-between; padding: 13rpx 0; }
+.amount-row--total { color: #176d61; font-weight: 600; }
+.order-meta { color: #817a76; display: flex; flex-direction: column; font-size: 22rpx; line-height: 1.8; }
+.action-bar { align-items: center; background: #fff; border-top: 1rpx solid #eee9e6; bottom: 0; box-sizing: border-box; display: flex; left: 0; padding: 16rpx 24rpx; position: fixed; right: 0; }
+.action-button { background: #176d61; border-radius: 8rpx; color: #fff; flex: 1; font-size: 28rpx; padding: 18rpx; }
+.action-button + .action-button { margin-left: 16rpx; }
+.action-button--secondary { background: #fff; border: 1rpx solid #d9d2ce; color: #625b57; }

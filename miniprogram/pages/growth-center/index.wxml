@@ -1,0 +1,34 @@
+<view class="growth-page">
+  <view wx:if="{{loading}}" class="skeleton"><view></view><view></view><view></view></view>
+  <empty-state wx:elif="{{error}}" icon="!" title="成长数据加载失败" description="{{error}}" button-text="重新加载" bind:action="retry" />
+  <block wx:else>
+    <view class="identity-card"><text class="eyebrow">臻颜少女 · 成长档案</text><text class="card-label">永久身份</text><text class="identity-name">{{identityText}}</text><text class="card-note">达到晋级条件后只升不降</text></view>
+
+    <view class="section-card">
+      <view class="section-head"><view><text>永久身份成长</text><text>与季度奖励资格分别计算</text></view><text wx:if="{{!permanent.completed}}">下一目标 {{permanent.nextLevelText}}</text><text wx:else>已达最高身份</text></view>
+      <view wx:if="{{permanent.metrics.length}}" class="metric-list">
+        <text wx:if="{{permanent.logic === 'OR'}}" class="logic-note">以下任一条件达成即可晋级</text>
+        <view wx:for="{{permanent.metrics}}" wx:key="key">
+          <view wx:if="{{permanent.logic === 'OR' && index > 0}}" class="or-divider"><text>或</text></view>
+          <view class="metric-item"><view><text>{{item.label}}</text><text>{{item.valueText}} / {{item.targetText}}</text></view><view class="progress-track"><view style="width: {{item.percent}}%"></view></view></view>
+        </view>
+      </view>
+      <text wx:if="{{permanent.nextLevelText === '区代'}}" class="complete-copy">直属有效订单笔数：{{permanent.directEligibleOrderCount}}（仅供经营记录，不等同于有效直属人数）</text>
+      <text wx:else class="complete-copy">当前永久身份已达到最高等级</text>
+    </view>
+
+    <view class="section-card quarter-card">
+      <view class="section-head"><view><text>本季度奖励资格</text><text>{{periodText}}</text></view><text>{{settlementText}}</text></view>
+      <view class="quarter-value"><text>当前有效团队业绩</text><text>{{quarterPerformanceText}}</text></view>
+      <view class="progress-track progress-track--quarter"><view style="width: {{completionPercent}}%"></view></view>
+      <view class="quarter-result"><text wx:if="{{highestReached}}">本季度已达到最高结算等级</text><text wx:else>距离{{nextLevelText}}还差 {{remainingText}}</text><text>{{completionPercent}}%</text></view>
+    </view>
+
+    <view class="section-card rule-card">
+      <view class="section-head"><view><text>季度奖励档位</text><text>按本季度有效团队业绩确定</text></view></view>
+      <view class="tier-list"><view wx:for="{{targets}}" wx:key="level" class="tier-row {{item.reached ? 'is-reached' : ''}}"><view><text>{{item.levelText}}</text><text>{{item.reached ? '已达到' : '目标'}}</text></view><text>{{item.thresholdText}}</text><text>{{item.rateText}}</text></view></view>
+    </view>
+
+    <view class="definition-card"><text>成长说明</text><text>永久身份达到晋级条件后只升不降；季度奖励资格根据本季度有效团队业绩重新计算。仅已完成并符合规则的有效订单计入团队业绩。</text></view>
+  </block>
+</view>

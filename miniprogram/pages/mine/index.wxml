@@ -1,0 +1,73 @@
+<view class="mine-page {{isInactive ? 'is-inactive' : ''}}">
+  <view class="identity-hero">
+    <view class="hero-glow"></view>
+    <view class="profile-row">
+      <image wx:if="{{profile.avatarUrl}}" class="avatar" src="{{profile.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="avatar avatar--empty"></view>
+      <view class="profile-main">
+        <view class="name-row"><text class="profile-name">{{profile.nickname}}</text><text wx:if="{{isInactive}}" class="inactive-badge">已退出</text></view>
+        <text class="phone">{{profile.maskedPhone || '手机号未完善'}}</text>
+      </view>
+      <view class="profile-link" data-url="/pages/profile/index" bindtap="navigate">资料 <text>›</text></view>
+    </view>
+    <view class="identity-grid">
+      <view><text class="identity-label">永久身份</text><text class="identity-value">{{profile.identityText}}</text></view>
+      <view><text class="identity-label">本季资格</text><text class="identity-value">{{profile.settlementText}}</text></view>
+      <view><text class="identity-label">我的邀请码</text><view class="invite-value" bindtap="copyInviteCode"><text>{{profile.inviteCode || '--'}}</text><text class="copy-mark">复制</text></view></view>
+    </view>
+    <view class="hero-actions">
+      <view data-url="/pages/referral/index" data-active-required="{{true}}" bindtap="navigate"><text class="action-icon action-icon--share"></text>邀请伙伴</view>
+      <view data-url="/pages/growth-center/index" bindtap="navigate"><text class="action-icon action-icon--trend"></text>成长中心</view>
+    </view>
+  </view>
+
+  <view wx:if="{{initialLoading}}" class="mine-skeleton"><view></view><view></view><view></view></view>
+  <view wx:elif="{{loadError}}" class="mine-state"><empty-state icon="!" title="经营数据加载失败" description="{{loadError}}" button-text="重新加载" bind:action="loadMineData" /></view>
+  <block wx:else>
+    <view class="section-card growth-card" data-url="/pages/growth-center/index" bindtap="navigate">
+      <view class="section-head"><view><text>本季奖励资格</text><text class="section-kicker">{{quarter.periodText}}</text></view><text class="section-link">成长详情 ›</text></view>
+      <view class="growth-values"><view><text class="metric-label">有效团队业绩</text><text class="metric-value">{{quarter.performanceText}}</text></view><view class="target-copy" wx:if="{{!quarter.highestReached}}"><text>下一目标 {{quarter.nextLevelText}} · {{quarter.nextThresholdText}}</text><text>还差 {{quarter.remainingText}}</text></view><view class="target-copy" wx:else><text>本季度已达到最高结算等级</text></view></view>
+      <view class="progress-track"><view class="progress-value" style="width: {{quarter.completionPercent}}%"></view></view><text class="progress-text">{{quarter.completionPercent}}%</text>
+    </view>
+
+    <view class="section-card income-card">
+      <view class="section-head"><text>我的收益</text><text class="section-link" data-url="/pages/rewards/index" bindtap="navigate">收益明细 ›</text></view>
+      <view class="income-summary"><view><text class="metric-label">可申请结算</text><text class="income-primary">¥{{wallet.availableYuan}}</text></view><view><text class="metric-label">待结算奖励</text><text class="income-secondary">¥{{rewards.pendingYuan}}</text></view><view><text class="metric-label">累计奖励</text><text class="income-secondary">¥{{rewards.settledYuan}}</text></view></view>
+      <view class="reward-composition"><text class="composition-label">奖励构成</text><view class="composition-tags"><view wx:for="{{rewards.categories}}" wx:key="rewardType" class="reward-tag"><text>{{item.label}}</text><text>¥{{item.amountYuan}}</text></view></view></view>
+    </view>
+
+    <view class="section-card order-card">
+      <view class="section-head"><text>我的订单</text><text class="section-link" data-status="" bindtap="openOrders">全部订单 ›</text></view>
+      <view class="order-grid"><view wx:for="{{orderEntries}}" wx:key="label" class="order-entry" data-status="{{item.status}}" bindtap="openOrders"><view class="line-icon line-icon--{{item.icon}}"><text wx:if="{{item.count}}" class="count-badge">{{item.count > 99 ? '99+' : item.count}}</text></view><text>{{item.label}}</text></view></view>
+    </view>
+
+    <view class="section-card team-card">
+      <view class="section-head"><text>我的团队</text><text class="section-link" data-url="/pages/team-members/index" bindtap="navigate">团队详情 ›</text></view>
+      <view class="team-metrics"><view><text>{{team.quarterPerformanceText}}</text><text>本季业绩</text></view><view><text>{{team.effectiveOrderCount}}</text><text>有效订单</text></view><view><text>{{team.directCount}}</text><text>直属成员</text></view><view><text>{{team.teamCount}}</text><text>团队人数</text></view></view>
+      <view wx:if="{{team.teamCount}}" class="team-links"><view data-url="/pages/team-members/index?scope=direct" bindtap="navigate"><text class="mini-icon mini-icon--direct"></text>我的直属</view><view data-url="/pages/team-members/index" bindtap="navigate"><text class="mini-icon mini-icon--team"></text>团队成员</view><view data-url="/pages/team-orders/index" bindtap="navigate"><text class="mini-icon mini-icon--orders"></text>团队订单</view><view data-url="/pages/growth-center/index" bindtap="navigate"><text class="mini-icon mini-icon--growth"></text>成长中心</view></view>
+      <view wx:else class="team-empty"><view class="team-empty-icon"><view></view></view><text>还没有伙伴加入你的团队</text><text>分享邀请码，和伙伴一起开启成长</text><button data-url="/pages/referral/index" data-active-required="{{true}}" bindtap="navigate">邀请伙伴</button></view>
+    </view>
+
+    <view class="section-card referrer-card">
+      <view class="section-head"><text>我的推荐人</text></view>
+      <view wx:if="{{referrer}}" class="referrer-row"><image wx:if="{{referrer.avatarUrl}}" src="{{referrer.avatarUrl}}" mode="aspectFill" /><view wx:else class="referrer-avatar">荐</view><view class="referrer-info"><text>{{referrer.nickname}} <text class="level-tag">{{referrer.identityText}}</text></text><text>{{referrer.maskedPhone || '手机号未完善'}}</text><text>正式绑定 {{referrer.boundAtText || '--'}}</text></view><text wx:if="{{referrer.canCopyPhone}}" class="copy-phone" bindtap="copyReferrerPhone">复制手机号</text></view>
+      <view wx:else class="referrer-empty"><text>暂无推荐人</text><text>你的推荐关系将在首次有效邀请绑定后显示</text></view>
+    </view>
+
+    <view class="section-card service-card">
+      <view class="section-head"><text>常用服务</text></view>
+      <view class="service-grid"><view wx:for="{{services}}" wx:key="label" class="service-item" data-url="{{item.url}}" data-active-required="{{item.activeRequired}}" bindtap="navigate"><view class="service-icon service-icon--{{item.icon}}"></view><text>{{item.label}}</text></view><button class="service-item contact-item" open-type="contact"><view class="service-icon service-icon--contact"></view><text>联系客服</text></button></view>
+    </view>
+
+    <view wx:if="{{isAdmin}}" class="admin-card">
+      <view class="admin-title" bindtap="toggleAdmin"><view><text>管理中心</text><text>管理员专用</text></view><text class="admin-arrow {{adminExpanded ? 'is-open' : ''}}">⌄</text></view>
+      <view wx:if="{{adminExpanded}}" class="admin-links"><view data-url="/pages/admin-orders/index" bindtap="navigate">订单管理 <text>›</text></view><view data-url="/pages/admin-products/index" bindtap="navigate">商品管理 <text>›</text></view><view data-url="/pages/admin-categories/index" bindtap="navigate">分类管理 <text>›</text></view></view>
+    </view>
+  </block>
+  <view wx:if="{{preview.available}}" class="preview-panel">
+    <view class="preview-title"><text>UI预览模式</text><text>{{preview.environmentLabel}} · CloudBase {{preview.envIdText}} · Preview ON</text></view>
+    <view class="preview-options">
+      <button wx:for="{{preview.options}}" wx:key="value" class="{{preview.scenario === item.value ? 'is-active' : ''}}" data-scenario="{{item.value}}" bindtap="selectPreviewScenario">{{item.label}}</button>
+    </view>
+  </view>
+</view>

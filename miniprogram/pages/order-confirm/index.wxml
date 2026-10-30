@@ -1,0 +1,20 @@
+<view class="page order-confirm-page">
+  <view wx:if="{{state === 'loading'}}" class="status-box">正在校验方案与库存</view>
+  <view wx:elif="{{state === 'error'}}" class="status-box status-box--error" bindtap="retry"><text>{{message}}</text><text class="retry-text">点击重试</text></view>
+  <block wx:else>
+    <view class="card address-card" bindtap="openAddress">
+      <view wx:if="{{selectedAddress}}"><view class="address-label"><text>收货地址</text><text>默认配送信息</text></view><text class="address-title">{{selectedAddress.receiverName}} {{selectedAddress.phone}}</text><text class="address-detail">{{selectedAddress.province}}{{selectedAddress.city}}{{selectedAddress.district}}{{selectedAddress.detailAddress}}</text></view>
+      <view wx:else><text class="address-title">收货地址</text><text class="address-placeholder">{{addressLoading ? '正在加载地址' : '请选择收货地址'}}</text></view><text class="list-arrow">›</text>
+    </view>
+    <view class="section card product-card">
+      <view class="section-heading">确认订单</view>
+      <view wx:for="{{items}}" wx:key="productId" class="order-item">
+        <image wx:if="{{item.coverImage}}" class="order-image" src="{{item.coverImage}}" mode="aspectFill" /><view wx:else class="order-image order-image--placeholder"><text>臻颜</text></view>
+        <view class="order-info"><text class="order-name">{{item.name}}</text><text wx:if="{{item.isPackage}}" class="order-package">{{item.packageSummary}}</text><text wx:elif="{{item.isGroupSale}}" class="order-package">{{item.saleSummary}} · 共{{item.actualQuantity}}盒</text><text wx:else class="order-subtitle">{{item.subtitle}}</text></view>
+        <view class="order-price"><text>¥{{item.priceDisplay}}</text><text>{{item.isPackage ? '1套' : '×' + item.quantity + item.saleUnit}}</text></view>
+      </view>
+    </view>
+    <view class="section card amount-card"><view class="amount-row"><text>商品金额</text><text>¥{{goodsAmountYuan}}</text></view><view class="amount-row"><text>运费</text><text>免运费</text></view><view class="amount-row amount-row--total"><text>应付金额</text><text>¥{{payAmountYuan}}</text></view></view>
+  </block>
+  <view wx:if="{{state === 'success'}}" class="submit-bar"><view><text class="submit-label">应付</text><text class="pay-price">¥{{payAmountYuan}}</text></view><button class="submit-button" loading="{{submitLoading}}" disabled="{{submitLoading || addressLoading}}" bindtap="submitOrder">提交订单</button></view>
+</view>

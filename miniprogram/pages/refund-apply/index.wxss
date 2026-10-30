@@ -1,0 +1,12 @@
+.refund-page { padding: 1rpx 0 48rpx; }
+.state-box { color: #817a76; font-size: 26rpx; padding: 160rpx 36rpx; text-align: center; }
+.state-box--error { color: #a35b63; }
+.card { background: #fff; border-radius: 20rpx; margin: 24rpx; padding: 28rpx; }
+.order-card { display: flex; justify-content: space-between; }
+.order-card text:last-child { color: #176d61; }
+.section-title { font-size: 28rpx; font-weight: 600; }
+textarea { background: #f8f8f7; border-radius: 12rpx; box-sizing: border-box; font-size: 26rpx; height: 220rpx; margin-top: 18rpx; padding: 18rpx; width: 100%; }
+.contact-title { margin-top: 28rpx; }
+input { border-bottom: 1rpx solid #eee9e6; font-size: 26rpx; margin-top: 14rpx; padding: 16rpx 0; }
+.notice { color: #817a76; display: block; font-size: 23rpx; line-height: 1.6; margin: 0 32rpx; }
+.submit-button { background: #176d61; border-radius: 12rpx; color: #fff; font-size: 29rpx; margin: 36rpx 24rpx 0; }

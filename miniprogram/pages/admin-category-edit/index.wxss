@@ -1,0 +1,10 @@
+.admin-category-edit-page { padding-bottom: calc(140rpx + env(safe-area-inset-bottom)); }
+.status-box { color: #817a76; font-size: 26rpx; padding: 160rpx 0; text-align: center; }
+.form-card { padding: 30rpx 28rpx; }
+.form-item { display: flex; flex-direction: column; margin-bottom: 28rpx; }
+.form-label { color: #4b4541; display: block; font-size: 26rpx; margin-bottom: 14rpx; }
+.required { color: #a35b63; }
+.form-input { background: #faf8f6; border: 1rpx solid #e7e0dc; border-radius: 10rpx; box-sizing: border-box; color: #2d2927; font-size: 26rpx; height: 84rpx; line-height: 84rpx; padding: 0 22rpx; width: 100%; }
+.form-tip { color: #9b928d; display: block; font-size: 21rpx; margin: -14rpx 0 28rpx; }
+.switch-row { align-items: center; border-top: 1rpx solid #eee9e6; display: flex; font-size: 27rpx; justify-content: space-between; min-height: 88rpx; }
+.save-button { background: #b16e78; bottom: calc(24rpx + env(safe-area-inset-bottom)); border-radius: 10rpx; color: #fff; font-size: 28rpx; left: 28rpx; line-height: 84rpx; position: fixed; right: 28rpx; }

@@ -1,0 +1,37 @@
+<view class="page referral-page">
+  <view wx:if="{{loading && !hasLoaded}}" class="status-panel"><view class="skeleton-line"></view><view class="skeleton-line skeleton-line--short"></view></view>
+  <empty-state wx:elif="{{error && !hasLoaded}}" icon="!" title="数据加载失败" description="{{error}}" button-text="重新加载" bind:action="loadReferralData" />
+  <block wx:else>
+    <view class="card referral-head">
+      <text class="referral-brand">ZHENYAN BEAUTY</text><text class="referral-title">邀请伙伴</text><text class="invite-code">{{info.inviteCode || '生成中'}}</text>
+      <view class="invite-actions"><button class="copy-button" bindtap="copyInviteCode">复制邀请码</button><view class="invite-secondary"><button class="share-button" open-type="share">微信分享</button><button class="qr-button" loading="{{qrLoading}}" bindtap="loadInviteQrCode">邀请二维码</button></view></view>
+      <image wx:if="{{inviteQrFileId}}" class="invite-qr" src="{{inviteQrFileId}}" mode="aspectFit" bindtap="loadInviteQrCode" />
+      <text class="referral-note">好友通过你的邀请进入后会先记录邀请关系，首次付款审核通过后正式绑定推荐关系。</text>
+    </view>
+
+    <view class="section card relation-card">
+      <text class="block-title">当前推荐关系</text>
+      <view wx:if="{{info.referrer}}" class="relation-row"><image wx:if="{{info.referrer.avatarUrl}}" class="avatar" src="{{info.referrer.avatarUrl}}" mode="aspectFill" /><view wx:else class="avatar avatar--placeholder">荐</view><view class="relation-content"><text>{{info.referrer.nickname}}</text><text>正式绑定 {{info.referrer.boundAtText}}</text></view></view>
+      <view wx:elif="{{info.canAcceptInvite && info.candidate}}" class="relation-content relation-content--pending"><text>邀请关系已记录</text><text>首次付款审核通过后正式绑定，有效至 {{info.candidate.expiresAtText}}</text></view>
+      <view wx:elif="{{!info.canAcceptInvite}}" class="relation-content relation-content--empty"><text>暂无推荐人</text><text>推荐关系确认期已结束</text></view>
+      <view wx:else class="relation-content relation-content--empty"><text>暂无推荐人</text></view>
+      <view wx:if="{{info.canAcceptInvite}}" class="manual-invite">
+        <button class="manual-invite-button" bindtap="openInviteDialog">填写邀请码</button>
+        <text>也可以通过好友分享或邀请二维码进入</text>
+      </view>
+    </view>
+
+    <view class="section card direct-card" bindtap="openDirectMembers"><view><text class="block-title">我的直属</text><text class="direct-description">已正式绑定的直属伙伴</text></view><view class="direct-count"><text>{{info.directCount}}</text><text>人</text><text class="direct-arrow">›</text></view></view>
+  </block>
+
+  <view wx:if="{{inviteDialogVisible}}" class="dialog-mask" catchtouchmove="stopPropagation" bindtap="closeInviteDialog">
+    <view class="invite-dialog" catchtap="stopPropagation">
+      <text class="invite-dialog-title">填写邀请码</text>
+      <input class="invite-dialog-input" value="{{inviteCodeInput}}" maxlength="12" placeholder="请输入邀请码" bindinput="onInviteCodeInput" focus="{{inviteDialogVisible}}" />
+      <view class="invite-dialog-actions">
+        <button class="dialog-cancel" disabled="{{inviteSubmitting}}" bindtap="closeInviteDialog">取消</button>
+        <button class="dialog-confirm" loading="{{inviteSubmitting}}" disabled="{{inviteSubmitting}}" bindtap="submitInviteCode">确认</button>
+      </view>
+    </view>
+  </view>
+</view>

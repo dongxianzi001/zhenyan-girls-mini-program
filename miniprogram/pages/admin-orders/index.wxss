@@ -1,0 +1,21 @@
+.admin-orders-page { padding-top: 168rpx; }
+.search-bar { align-items: center; display: flex; height: 72rpx; left: 24rpx; padding: 0 20rpx; position: fixed; right: 24rpx; top: 16rpx; z-index: 3; }
+.search-bar input { flex: 1; font-size: 25rpx; }
+.search-action { color: #b16e78; font-size: 25rpx; margin-left: 20rpx; }
+.order-tabs { background: #f7f6f5; box-sizing: border-box; display: flex; height: 72rpx; left: 0; padding: 0 16rpx; position: fixed; right: 0; top: 96rpx; white-space: nowrap; z-index: 2; }
+.tab { color: #817a76; display: inline-block; font-size: 25rpx; line-height: 72rpx; margin: 0 18rpx; }
+.tab.is-active { color: #b16e78; font-weight: 600; }
+.status-box { color: #817a76; font-size: 26rpx; padding: 140rpx 0; text-align: center; }
+.status-box--error { color: #a35b63; }
+.order-card { padding: 0 26rpx; }
+.order-head, .order-foot { align-items: center; color: #817a76; display: flex; font-size: 22rpx; justify-content: space-between; padding: 20rpx 0; }
+.order-head { border-bottom: 1rpx solid #eee9e6; }
+.order-status { color: #b16e78; font-size: 25rpx; }
+.order-status--paid { color: #b47d4d; }
+.order-status--shipped { color: #64869b; }
+.order-status--received { color: #6c8a72; }
+.order-status--closed { color: #817a76; }
+.receiver-row { color: #4b4541; display: flex; font-size: 25rpx; justify-content: space-between; padding-top: 20rpx; }
+.item-summary { color: #817a76; display: block; font-size: 23rpx; margin-top: 10rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.order-foot { border-top: 1rpx solid #eee9e6; margin-top: 18rpx; }
+.load-more { color: #817a76; font-size: 24rpx; padding: 20rpx; text-align: center; }

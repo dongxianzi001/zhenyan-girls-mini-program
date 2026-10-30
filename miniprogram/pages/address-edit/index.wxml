@@ -1,0 +1,16 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="status-box">正在加载地址</view>
+  <block wx:else>
+    <view class="card address-form">
+      <view class="form-row"><text>收货人</text><input value="{{form.receiverName}}" data-field="receiverName" bindinput="bindInput" placeholder="请输入姓名" /></view>
+      <view class="form-row"><text>手机号</text><input value="{{form.phone}}" type="number" data-field="phone" bindinput="bindInput" placeholder="请输入手机号" /></view>
+      <picker mode="region" value="{{[form.province, form.city, form.district]}}" bindchange="bindRegionChange">
+        <view class="form-row"><text>所在地区</text><text class="form-placeholder">{{form.province ? form.province + form.city + form.district : '请选择'}}</text></view>
+      </picker>
+      <view class="form-row form-row--address"><text>详细地址</text><textarea value="{{form.detailAddress}}" data-field="detailAddress" bindinput="bindInput" placeholder="请输入详细地址" auto-height /></view>
+      <view class="form-row"><text>邮政编码</text><input value="{{form.postalCode}}" data-field="postalCode" bindinput="bindInput" placeholder="选填" /></view>
+      <view class="form-row"><text>设为默认地址</text><switch checked="{{form.isDefault}}" color="#B16E78" bindchange="bindDefaultChange" /></view>
+    </view>
+    <button class="save-button" loading="{{saving}}" disabled="{{saving}}" bindtap="saveAddress">保存</button>
+  </block>
+</view>

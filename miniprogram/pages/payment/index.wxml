@@ -1,0 +1,26 @@
+<view class="page payment-page">
+  <view wx:if="{{state === 'loading'}}" class="state-box">正在加载收款信息</view>
+  <view wx:elif="{{state === 'error'}}" class="state-box state-box--error" bindtap="loadPaymentInfo">{{message}}，点击重试</view>
+  <block wx:else>
+    <view class="card amount-card">
+      <text class="eyebrow">应付金额</text>
+      <text class="amount">¥{{order.payAmountYuan}}</text>
+      <text class="order-no">订单号：{{order.orderNo}}</text>
+    </view>
+    <view class="card payment-card">
+      <view class="section-title">第三方收款二维码</view>
+      <image class="payment-qr" src="{{paymentConfig.qrCodeImage}}" mode="aspectFit" show-menu-by-longpress="true" />
+      <text wx:if="{{paymentConfig.instructions}}" class="instructions">{{paymentConfig.instructions}}</text>
+      <text class="notice">请通过第三方平台完成付款后，再提交付款申报。提交申报不代表订单已确认到账。</text>
+    </view>
+    <view class="card form-card">
+      <view class="section-title">付款申报</view>
+      <view class="field"><text>付款人姓名</text><input placeholder="请输入付款人姓名" maxlength="50" value="{{payerName}}" bindinput="inputPayerName" /></view>
+      <view class="field"><text>第三方交易单号</text><input placeholder="请输入付款后生成的交易单号" maxlength="100" value="{{thirdPartyTransactionNo}}" bindinput="inputThirdPartyTransactionNo" /></view>
+      <view class="field"><text>付款日期</text><picker mode="date" value="{{paymentDate}}" bindchange="changeDate"><view class="picker-value">{{paymentDate}}</view></picker></view>
+      <view class="field"><text>付款时间</text><picker mode="time" value="{{paymentTime}}" bindchange="changeTime"><view class="picker-value">{{paymentTime}}</view></picker></view>
+      <view class="proof-row"><text>付款凭证（选填）</text><button wx:if="{{!proofImage}}" class="proof-button" loading="{{uploading}}" bindtap="chooseProof">上传图片</button><image wx:else class="proof-image" src="{{proofImage}}" mode="aspectFill" bindtap="chooseProof" /><text wx:if="{{proofImage}}" class="remove-proof" bindtap="removeProof">删除</text></view>
+    </view>
+    <button class="submit-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitDeclaration">我已付款，提交核款</button>
+  </block>
+</view>

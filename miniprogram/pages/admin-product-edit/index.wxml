@@ -1,0 +1,36 @@
+<view class="page admin-product-edit-page">
+  <view wx:if="{{loading}}" class="status-box">正在加载商品信息</view>
+  <block wx:else>
+    <view class="card form-card">
+      <view class="form-item"><text class="form-label">商品名称 <text class="required">*</text></text><input class="form-input" value="{{form.name}}" data-field="name" bindinput="updateField" placeholder="请输入商品名称" /></view>
+      <view class="form-item"><text class="form-label">副标题</text><input class="form-input" value="{{form.subtitle}}" data-field="subtitle" bindinput="updateField" placeholder="请输入商品副标题" /></view>
+      <view class="form-item"><text class="form-label">商品分类 <text class="required">*</text></text><picker range="{{categories}}" range-key="name" value="{{categoryIndex < 0 ? 0 : categoryIndex}}" bindchange="selectCategory"><view class="picker-field {{categoryIndex < 0 ? 'picker-placeholder' : ''}}">{{categoryIndex < 0 ? '请选择商品分类' : categories[categoryIndex].name}}</view></picker></view>
+      <view class="form-item"><text class="form-label">售价（元） <text class="required">*</text></text><input class="form-input" type="digit" value="{{form.priceYuan}}" data-field="priceYuan" bindinput="updateField" placeholder="例如 299" /></view>
+      <view class="form-item"><text class="form-label">划线原价（元）</text><input class="form-input" type="digit" value="{{form.originalPriceYuan}}" data-field="originalPriceYuan" bindinput="updateField" placeholder="不填写则不显示" /></view>
+      <view class="form-item"><text class="form-label">库存 <text class="required">*</text></text><input class="form-input" type="number" value="{{form.stock}}" data-field="stock" bindinput="updateField" placeholder="请输入非负整数库存" /></view>
+      <view class="form-item"><text class="form-label">排序值</text><input class="form-input" type="number" value="{{form.sort}}" data-field="sort" bindinput="updateField" placeholder="数值越大越靠前" /></view>
+    </view>
+
+    <view class="section card form-card">
+      <text class="form-label">封面图</text>
+      <view wx:if="{{form.coverImage}}" class="cover-preview"><image src="{{form.coverImage}}" mode="aspectFill" /><text class="image-remove" bindtap="removeCoverImage">删除</text></view>
+      <button class="upload-button" bindtap="chooseCoverImage">{{form.coverImage ? '更换封面图' : '选择封面图'}}</button>
+      <text class="upload-tip">支持 JPG、PNG、WEBP，单张不超过 5MB</text>
+      <view class="detail-image-header"><text class="form-label">商品图片</text><text class="image-count">{{form.images.length}} / 9</text></view>
+      <view wx:if="{{form.images.length}}" class="image-grid"><view wx:for="{{form.images}}" wx:key="*this" class="detail-image"><image src="{{item}}" mode="aspectFill" /><text class="image-remove" data-index="{{index}}" bindtap="removeDetailImage">删除</text></view></view>
+      <button class="upload-button upload-button--secondary" bindtap="chooseDetailImages">添加商品图片</button>
+    </view>
+
+    <view class="section card form-card">
+      <view class="form-item"><text class="form-label">商品标签</text><input class="form-input" value="{{form.tagsText}}" data-field="tagsText" bindinput="updateField" placeholder="多个标签用逗号分隔" /></view>
+      <view class="form-item form-item--last"><text class="form-label">商品介绍</text><textarea class="form-textarea" value="{{form.description}}" data-field="description" bindinput="updateField" placeholder="请输入商品介绍" maxlength="5000" auto-height /></view>
+    </view>
+
+    <view class="section card form-card settings-card">
+      <view class="switch-row"><text>推荐商品</text><switch checked="{{form.recommended}}" color="#b16e78" data-field="recommended" bindchange="toggleField" /></view>
+      <view class="switch-row"><text>上架销售</text><switch checked="{{form.enabled}}" color="#b16e78" data-field="enabled" bindchange="toggleField" /></view>
+      <view class="type-row"><text>商品类型</text><view><text class="type-option is-active">{{form.productType === 'PACKAGE' ? '套餐' : '单品'}}</text></view></view>
+    </view>
+    <button class="save-button" loading="{{saving}}" disabled="{{saving}}" bindtap="saveProduct">{{isEdit ? '保存商品' : '创建商品'}}</button>
+  </block>
+</view>

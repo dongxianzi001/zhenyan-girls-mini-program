@@ -1,0 +1,19 @@
+<view class="page address-list">
+  <view wx:if="{{loading && !hasLoaded}}" class="address-skeleton"><view></view><view></view></view>
+  <empty-state wx:elif="{{error && !hasLoaded}}" icon="!" title="地址加载失败" description="{{error}}" button-text="重新加载" bind:action="loadAddresses" />
+  <block wx:elif="{{addresses.length}}">
+    <view wx:for="{{addresses}}" wx:key="_id" class="card address-card" bindtap="chooseAddress" data-id="{{item._id}}">
+      <view class="address-main">
+        <view class="address-line"><text class="receiver">{{item.receiverName}}</text><text class="phone">{{item.phone}}</text><text wx:if="{{item.isDefault}}" class="default-tag">默认</text></view>
+        <text class="address-text">{{item.province}}{{item.city}}{{item.district}}{{item.detailAddress}}</text>
+      </view>
+      <view class="address-actions">
+        <text wx:if="{{!item.isDefault}}" class="action-text" catchtap="setDefault" data-id="{{item._id}}">设为默认</text>
+        <text class="action-text" catchtap="editAddress" data-id="{{item._id}}">编辑</text>
+        <text class="action-text action-text--danger" catchtap="deleteAddress" data-id="{{item._id}}">删除</text>
+      </view>
+    </view>
+  </block>
+  <empty-state wx:else icon="址" title="暂无收货地址" description="添加收货地址后，下单时可快速选择。" button-text="添加收货地址" bind:action="addAddress" />
+  <button wx:if="{{addresses.length}}" class="address-button" bindtap="addAddress">添加收货地址</button>
+</view>

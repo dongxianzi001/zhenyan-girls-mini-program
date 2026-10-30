@@ -1,0 +1,9 @@
+.empty-state { align-items: center; color: var(--color-text-muted); display: flex; flex-direction: column; padding: 88rpx 32rpx; text-align: center; }
+.empty-state__mark { align-items: center; background: var(--color-primary-ghost); border-radius: 50%; color: var(--color-primary); display: flex; font-size: 38rpx; height: 76rpx; justify-content: center; width: 76rpx; }
+.empty-state__mark--income { border-radius: 24rpx; }
+.empty-state__income-icon { position: relative; width: 38rpx; height: 30rpx; border: 3rpx solid currentColor; border-radius: 7rpx; }
+.empty-state__income-icon::before { content: ""; position: absolute; left: 6rpx; right: 6rpx; top: 7rpx; border-top: 3rpx solid currentColor; }
+.empty-state__income-icon::after { content: ""; position: absolute; right: 6rpx; bottom: 6rpx; width: 7rpx; height: 7rpx; border-radius: 50%; background: currentColor; }
+.empty-state__title { color: var(--color-text); font-size: var(--font-title-2); font-weight: 600; margin-top: 20rpx; }
+.empty-state__description { font-size: var(--font-body); line-height: 1.7; margin-top: 8rpx; max-width: 520rpx; }
+.empty-state__button { background: var(--color-primary); border-radius: var(--radius-pill); color: #fff; font-size: var(--font-body); margin-top: 28rpx; min-width: 200rpx; padding: 16rpx 30rpx; }

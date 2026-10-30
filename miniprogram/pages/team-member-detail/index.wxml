@@ -1,0 +1,36 @@
+<view class="detail-page">
+  <view wx:if="{{loading}}" class="detail-skeleton"><view></view><view></view></view>
+  <empty-state wx:elif="{{error}}" icon="!" title="成员档案加载失败" description="{{error}}" button-text="重新加载" bind:action="retry" />
+  <block wx:elif="{{member}}">
+    <view class="profile-card {{member.participantStatus === 'INACTIVE' ? 'is-inactive' : ''}}">
+      <image wx:if="{{member.avatarUrl}}" src="{{member.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="avatar-placeholder">{{member.avatarText}}</view>
+      <view class="profile-main">
+        <view><text class="member-name">{{member.nickname}}</text><text class="identity-tag">{{member.identityText}}</text></view>
+        <text>{{member.maskedPhone || '手机号未完善'}}</text>
+        <text>{{member.relationText}} · 加入团队 {{member.joinedAtText || '--'}}</text>
+      </view>
+      <text wx:if="{{member.participantStatus === 'INACTIVE'}}" class="inactive-tag">已退出</text>
+      <text wx:elif="{{member.canCopyPhone}}" class="contact-action" bindtap="copyPhone">联系</text>
+    </view>
+
+    <view wx:if="{{member.participantStatus === 'INACTIVE'}}" class="history-note">该成员已退出经营体系，以下历史经营数据仍完整保留。</view>
+
+    <view class="data-card">
+      <view class="section-title"><text>本季度经营数据</text><text>只读档案</text></view>
+      <view class="data-grid">
+        <view><text>{{member.personalPerformanceText}}</text><text>个人业绩</text></view>
+        <view><text>{{member.teamPerformanceText}}</text><text>团队业绩</text></view>
+        <view><text>{{member.quarterEffectiveOrderCount || 0}}</text><text>有效订单</text></view>
+        <view><text>{{member.directCount || 0}}</text><text>直属人数</text></view>
+      </view>
+    </view>
+
+    <view wx:if="{{member.participantStatus === 'INACTIVE'}}" class="data-card history-data-card">
+      <view class="section-title"><text>历史累计档案</text><text>退出前数据</text></view>
+      <view class="history-data-row"><view><text>{{member.cumulativePersonalPerformanceText}}</text><text>累计个人业绩</text></view><view><text>{{member.cumulativeTeamPerformanceText}}</text><text>累计团队业绩</text></view><view><text>{{member.effectiveOrderCount || 0}}</text><text>累计有效订单</text></view></view>
+    </view>
+
+    <view class="privacy-note">仅展示当前团队经营所需信息，非直属成员联系方式保持脱敏。</view>
+  </block>
+</view>

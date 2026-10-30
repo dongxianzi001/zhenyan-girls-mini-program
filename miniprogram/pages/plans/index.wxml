@@ -1,0 +1,23 @@
+<view class="plans-page">
+  <view class="plans-hero">
+    <view class="plans-hero__art"><view></view><view></view><view></view></view>
+    <view class="plans-hero__copy"><text class="plans-hero__en">ZHENYAN BEAUTY</text><text class="plans-hero__title">品牌方案</text><text class="plans-hero__desc">以专业产品组合，开启更从容的美丽体验</text></view>
+  </view>
+
+  <view class="plans-heading"><view><text class="plans-heading__eyebrow">BRAND PROGRAMS</text><text class="plans-heading__title">探索适合你的方案</text></view><text class="plans-heading__note">点击了解详情</text></view>
+
+  <view wx:if="{{initialLoading}}" class="plans-skeleton"><view></view><view></view></view>
+  <view wx:elif="{{errorMessage && !plans.length}}" class="plans-state"><empty-state icon="!" title="方案加载失败" description="请检查网络后重新加载" button-text="重新加载" bind:action="loadPlans" /></view>
+  <view wx:elif="{{plans.length}}" class="plans-list">
+    <view wx:for="{{plans}}" wx:key="_id" class="program-card {{index % 2 ? 'program-card--deep' : ''}}" data-id="{{item._id}}" bindtap="openProduct">
+      <image wx:if="{{item.coverImage}}" class="program-card__image" src="{{item.coverImage}}" mode="aspectFill" />
+      <view wx:else class="program-card__image program-card__image--placeholder"><view class="program-card__halo"></view><view class="program-card__line"></view><view class="program-card__arch"></view></view>
+      <view class="program-card__body">
+        <text class="program-card__badge">品牌方案</text><text class="program-card__name">{{item.name}}</text>
+        <text wx:if="{{item.displaySubtitle}}" class="program-card__subtitle">{{item.displaySubtitle}}</text><text class="program-card__summary">{{item.packageSummary}}</text>
+        <view class="program-card__footer"><view><text class="program-card__price">¥{{item.priceDisplay}}</text><text class="program-card__sales">已售 {{item.salesCount}} 单</text></view><view class="program-card__action">查看方案<text>›</text></view></view>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="plans-state"><empty-state title="暂无可售方案" description="更多品牌方案将陆续上线" button-text="前往商城" bind:action="openStore" /></view>
+</view>

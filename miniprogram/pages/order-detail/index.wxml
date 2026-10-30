@@ -1,0 +1,47 @@
+<view class="page order-detail-page">
+  <view wx:if="{{state === 'loading'}}" class="status-box">正在加载订单</view>
+  <view wx:elif="{{state === 'error'}}" class="status-box status-box--error" bindtap="loadOrder">{{message}}，点击重试</view>
+  <block wx:else>
+    <view class="card status-card">
+      <text class="status-title status-title--{{order.statusType}}">{{order.statusText}}</text>
+      <text class="status-note">{{order.statusNote}}</text>
+    </view>
+    <view class="card detail-card">
+      <view class="section-title">收货地址</view>
+      <text class="receiver">{{order.addressSnapshot.receiverName}} {{order.addressSnapshot.phone}}</text>
+      <text class="address-text">{{order.addressSnapshot.province}}{{order.addressSnapshot.city}}{{order.addressSnapshot.district}}{{order.addressSnapshot.detailAddress}}</text>
+    </view>
+    <view wx:if="{{order.shippingInfo.trackingNo}}" class="card detail-card">
+      <view class="section-title">物流信息</view>
+      <text class="shipping-text">{{order.shippingInfo.company}}</text>
+      <text class="shipping-text">运单号：{{order.shippingInfo.trackingNo}}</text>
+      <text wx:if="{{order.shippedAtText}}" class="shipping-time">发货时间：{{order.shippedAtText}}</text>
+    </view>
+    <view class="card detail-card">
+      <view class="section-title">商品清单</view>
+      <view wx:for="{{order.items}}" wx:key="productId" class="product-row">
+        <image wx:if="{{item.coverImage}}" class="product-image" src="{{item.coverImage}}" mode="aspectFill" />
+        <view wx:else class="product-image"></view>
+        <view class="product-info"><text>{{item.name}}</text><text wx:if="{{item.isGroupSale}}" class="product-subtitle">{{item.saleSummary}} · 共{{item.actualQuantity}}盒</text><text wx:else class="product-subtitle">{{item.subtitle}}</text><text class="product-subtitle">¥{{item.priceYuan}} x {{item.quantity}}{{item.saleUnit}}</text></view>
+        <text class="subtotal">¥{{item.subtotalYuan}}</text>
+      </view>
+      <view wx:if="{{order.isPackageOrder}}" class="package-snapshot">
+        <view class="package-summary"><text>{{order.packageName || order.items[0].name}}</text><text>共{{order.totalBoxes}}盒</text></view>
+        <view class="package-toggle" bindtap="togglePackage">{{packageExpanded ? '收起方案组成' : '查看方案组成'}} {{packageExpanded ? '⌃' : '⌄'}}</view>
+        <view wx:if="{{packageExpanded}}" class="package-items"><view wx:for="{{order.packageItemsSnapshot}}" wx:key="name"><text>{{item.name}}</text><text>× {{item.quantity}}盒</text></view></view>
+      </view>
+    </view>
+    <view class="card detail-card amount-card">
+      <view class="amount-row"><text>商品金额</text><text>¥{{order.goodsAmountYuan}}</text></view>
+      <view class="amount-row"><text>运费</text><text>¥{{order.freightYuan}}</text></view>
+      <view class="amount-row amount-row--total"><text>应付金额</text><text>¥{{order.payAmountYuan}}</text></view>
+    </view>
+    <view class="card detail-card order-meta"><text>订单编号：{{order.orderNo}}</text><text>创建时间：{{order.createdAtText}}</text></view>
+  </block>
+  <view wx:if="{{state === 'success' && (order.canCancel || order.canPay || order.canRequestRefund || order.canConfirmReceipt)}}" class="action-bar">
+    <button wx:if="{{order.canCancel}}" class="action-button action-button--secondary" disabled="{{actionLoading}}" bindtap="cancelOrder">取消订单</button>
+    <button wx:if="{{order.canPay}}" class="action-button" disabled="{{actionLoading}}" bindtap="payOrder">立即支付</button>
+    <button wx:if="{{order.canRequestRefund}}" class="action-button action-button--secondary" disabled="{{actionLoading}}" bindtap="requestRefund">申请退款</button>
+    <button wx:if="{{order.canConfirmReceipt}}" class="action-button" loading="{{actionLoading}}" disabled="{{actionLoading}}" bindtap="confirmReceipt">确认收货</button>
+  </view>
+</view>

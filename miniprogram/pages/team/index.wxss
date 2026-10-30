@@ -1,0 +1,9 @@
+.team-summary { display: flex; justify-content: space-around; padding: 32rpx; text-align: center; }
+.summary-value { display: block; font-size: 36rpx; font-weight: 600; }
+.summary-label { color: var(--ops-secondary); display: block; font-size: 23rpx; margin-top: 6rpx; }
+.status-box { color: var(--ops-secondary); padding: 150rpx 0; text-align: center; }
+.metric-card { display: flex; flex-direction: column; gap: 12rpx; padding: 30rpx; }
+.metric-card text { color: var(--ops-text); font-size: 25rpx; }
+.metric-card .metric-value { color: var(--ops-primary); font-size: 42rpx; font-weight: 600; }
+.note { color: var(--ops-secondary); font-size: 22rpx; line-height: 1.7; }
+.team-skeleton { display: flex; flex-direction: column; gap: 22rpx; }.team-skeleton view { background: linear-gradient(90deg, #edf1ee, #f8f9f6, #edf1ee); border-radius: var(--radius-card); height: 170rpx; }

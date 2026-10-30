@@ -1,0 +1,11 @@
+import { callCloudFunction } from "./cloud";
+const call = (action, data) => callCloudFunction("adminProductApi", Object.assign({ action }, data));
+export const listProducts = (options) => call("listProducts", options);
+export const getProduct = async (productId) => (await call("getProduct", { productId })).product;
+export const createProduct = (product) => call("createProduct", { product });
+export const updateProduct = (productId, product) => call("updateProduct", { productId, product });
+export const uploadProductImage = (fileBase64, mimeType) => call("uploadProductImage", { fileBase64, mimeType });
+export const setProductEnabled = (productId, enabled) => call("setProductEnabled", { productId, enabled });
+export const setProductRecommended = (productId, recommended) => call("setProductRecommended", { productId, recommended });
+export const deleteProduct = (productId) => call("deleteProduct", { productId });
+export const ensureOfficialPackages = (initialStock) => call("ensureOfficialPackages", { initialStock });

@@ -1,0 +1,54 @@
+@import "./styles/variables.css";
+@import "./styles/common.css";
+
+:root { color: var(--ui-text); font-family: Inter, "Microsoft YaHei", sans-serif; background: var(--ui-bg); }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 1120px; background: var(--ui-bg); }
+.admin-shell { min-height: 100vh; }
+.sidebar { background: #151b26; min-height: 100vh; }
+.brand { align-items: center; border-bottom: 1px solid #2b3443; color: #fff; display: flex; font-size: 16px; font-weight: 600; gap: 10px; height: 64px; padding: 0 22px; }
+.brand-mark { align-items: center; background: var(--ui-brand); border-radius: 7px; display: inline-flex; font-family: Georgia, serif; height: 30px; justify-content: center; width: 30px; }
+.side-menu { background: transparent; border-right: 0; padding: 14px 10px; }
+.side-menu .el-menu-item { border-radius: 7px; color: #b7c0cf; margin: 3px 0; }
+.side-menu .el-menu-item:hover { background: #222b3a; color: #fff; }
+.side-menu .el-menu-item.is-active { background: #254e49; color: #fff; }
+.topbar { align-items: center; background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); display: flex; height: 64px; justify-content: space-between; padding: 0 28px; }
+.topbar-title { align-items: center; display: flex; gap: 10px; }
+.environment-badge { background: #fff7e6; border: 1px solid #f6d58b; border-radius: 999px; color: #9a6700; font-size: 11px; padding: 3px 8px; }
+.environment-badge--production { background: #fff1f0; border-color: #ffb3ad; color: #b42318; }
+.environment-badge--test { background: #ecfdf3; border-color: #a6f4c5; color: #027a48; }
+.topbar-user { align-items: center; color: var(--ui-text-secondary); display: flex; font-size: 14px; gap: 16px; }
+.content { padding: var(--ui-page-gap); }
+.metric-card { border: 1px solid var(--ui-border); border-radius: var(--ui-radius); box-shadow: var(--ui-shadow); cursor: default; }
+.metric-card.is-actionable { cursor: pointer; transition: border-color .2s, transform .2s; }
+.metric-card.is-actionable:hover { border-color: #b3cec8; transform: translateY(-2px); }
+.metric-card .el-statistic__head { color: var(--ui-text-secondary); }
+.metric-card .el-statistic__content { color: var(--ui-text); font-size: 28px; font-weight: 650; margin-top: 10px; }
+.metric-card__meta { color: var(--ui-text-muted); font-size: 12px; margin-top: 12px; }
+.empty-page { background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-radius); padding: 34px; text-align: center; }
+.login-page { align-items: center; background: #eef3f1; display: flex; justify-content: center; min-height: 100vh; }
+.login-card { border: 1px solid var(--ui-border); border-radius: 12px; box-shadow: 0 18px 50px rgba(31, 41, 55, .1); width: 420px; }
+.login-brand { align-items: center; display: flex; gap: 14px; margin-bottom: 30px; }
+.login-brand > span { align-items: center; background: var(--ui-brand); border-radius: 9px; color: #fff; display: flex; font-family: Georgia, serif; font-size: 24px; height: 44px; justify-content: center; width: 44px; }
+.login-brand h1 { font-size: 21px; margin: 0; }
+.login-brand p { color: var(--ui-text-secondary); font-size: 14px; margin: 5px 0 0; }
+.login-button { width: 100%; }
+.el-card { border-radius: var(--ui-radius); }
+.el-table th.el-table__cell { color: #475467; font-weight: 600; }
+.el-table .cell { line-height: 1.5; }
+.el-button + .el-dropdown { margin-left: 10px; }
+.dashboard-grid { margin-bottom: 20px; }
+.dashboard-grid .el-col { margin-bottom: 18px; }
+.todo-list { display: grid; gap: 12px; }
+.todo-item { align-items: center; background: var(--ui-surface-muted); border-radius: 8px; display: flex; justify-content: space-between; padding: 14px 16px; }
+.todo-item strong { color: var(--ui-text); }
+.todo-item span { color: var(--ui-text-secondary); font-size: 13px; }
+.quick-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.order-summary { color: var(--ui-text-secondary); font-size: 13px; line-height: 1.5; }
+.detail-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) 330px; }
+.product-edit-save-card { align-self: start; position: sticky; top: 88px; z-index: 2; }
+.el-table .is-pending-shipment td { background: #fffaf0; }
+.el-table .is-pending-shipment td:first-child { box-shadow: inset 3px 0 0 #d6ad60; }
+.pending-label { color: #9a6700; font-size: 11px; white-space: nowrap; }
+@media (max-width: 1180px) { .detail-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1180px) { .product-edit-save-card { position: static; } }

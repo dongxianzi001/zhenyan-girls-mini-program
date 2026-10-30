@@ -1,0 +1,17 @@
+:root {
+  --ui-bg: #f4f6f8;
+  --ui-surface: #ffffff;
+  --ui-surface-muted: #f8fafb;
+  --ui-border: #e5e7eb;
+  --ui-text: #1f2937;
+  --ui-text-secondary: #667085;
+  --ui-text-muted: #98a2b3;
+  --ui-brand: #2f6b61;
+  --ui-brand-dark: #214f48;
+  --ui-success: #2f8f6b;
+  --ui-warning: #b7791f;
+  --ui-danger: #c2414b;
+  --ui-radius: 10px;
+  --ui-page-gap: 24px;
+  --ui-shadow: 0 8px 24px rgba(31, 41, 55, 0.05);
+}

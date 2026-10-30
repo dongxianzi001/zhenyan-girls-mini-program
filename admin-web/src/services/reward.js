@@ -1,0 +1,34 @@
+import { callCloudFunction } from "./cloud";
+
+const call = (action, data) => callCloudFunction("adminRewardApi", Object.assign({ action }, data));
+
+export const getRewardLedgers = (options) => call("listRewardLedgers", options);
+export const getRewardLedgerDetail = (ledgerId) => call("getRewardLedgerDetail", { ledgerId });
+export const retryIncompleteOrderRewards = (orderId) => call("retryIncompleteOrderRewards", { orderId });
+export const settleRewardLedger = (ledgerId) => call("settleRewardLedger", { ledgerId });
+export const exportRewardLedgers = (options) => call("exportRewardLedgers", options);
+export const exportWalletRecords = () => call("exportWalletRecords");
+export const exportWithdrawRequests = (options) => call("exportWithdrawRequests", options);
+export const getBusinessAuditTrail = (payload) => call("getBusinessAuditTrail", payload);
+export const getWallets = (options) => call("listWallets", options);
+export const getWalletDetail = (walletId, options) => call("getWalletDetail", Object.assign({ walletId }, options));
+export const adjustWallet = (payload) => call("adjustWallet", payload);
+export const getWithdrawRequests = (options) => call("listWithdrawRequests", options);
+export const getWithdrawRequestDetail = (withdrawId) => call("getWithdrawRequestDetail", { withdrawId });
+export const startWithdrawReview = (withdrawId) => call("startWithdrawReview", { withdrawId });
+export const approveWithdraw = (withdrawId, auditRemark) => call("approveWithdraw", { withdrawId, auditRemark });
+export const rejectWithdraw = (withdrawId, auditRemark) => call("rejectWithdraw", { withdrawId, auditRemark });
+export const markWithdrawPaid = (payload) => call("markWithdrawPaid", payload);
+export const getRegionAgents = (options) => call("listRegionAgents", options);
+export const assignRegionAgent = (payload) => call("assignRegionAgent", payload);
+export const deactivateRegionAgent = (payload) => call("deactivateRegionAgent", payload);
+export const getQuarterSettlementPeriods = () => call("listQuarterSettlementPeriods");
+export const getQuarterSettlementPreview = (periodKey) => call("previewQuarterSettlement", { periodKey });
+export const getQuarterSettlements = (periodKey, options) => call("listQuarterSettlements", Object.assign({ periodKey }, options));
+export const getQuarterSettlementDetail = (settlementId) => call("getQuarterSettlementDetail", { settlementId });
+export const generateQuarterSettlement = (periodKey) => call("generateQuarterSettlement", { periodKey });
+export const cancelQuarterSettlement = (settlementId) => call("cancelQuarterSettlement", { settlementId });
+export const getReplacementRecords = (options) => call("listReplacementRecords", options);
+export const getReplacementRecordDetail = (recordId) => call("getReplacementRecordDetail", { recordId });
+export const approveReplacementRecord = (recordId, reviewRemark) => call("approveReplacementRecord", { recordId, reviewRemark });
+export const rejectReplacementRecord = (recordId, reviewRemark) => call("rejectReplacementRecord", { recordId, reviewRemark });

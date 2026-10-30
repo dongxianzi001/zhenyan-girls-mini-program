@@ -1,0 +1,45 @@
+<view class="home-page">
+  <view class="home-topbar">
+    <view class="home-lockup"><text class="home-brand">臻颜少女</text><text class="home-brand-en">ZHENYAN BEAUTY</text></view>
+    <text class="home-topbar__note">美妆品质生活</text>
+  </view>
+
+  <view class="home-hero">
+    <image wx:if="{{homeConfig.hero.image || storefront.heroImage}}" class="home-hero__image" src="{{homeConfig.hero.image || storefront.heroImage}}" mode="aspectFill" />
+    <view wx:else class="home-hero__art"><view></view></view>
+    <view wx:if="{{homeConfig.hero.bannerType === 'template'}}" class="home-hero__shade"></view>
+    <view wx:if="{{homeConfig.hero.bannerType === 'template'}}" class="home-hero__copy">
+      <text class="home-hero__en">ZHENYAN BEAUTY</text>
+      <text class="home-hero__title">{{homeConfig.hero.title}}</text>
+      <text class="home-hero__subtitle">{{homeConfig.hero.subtitle}}</text>
+      <button class="home-hero__button" bindtap="openHeroLink">{{homeConfig.hero.buttonText}}<text>›</text></button>
+    </view>
+  </view>
+
+  <view class="brand-intro"><view class="brand-intro__dot"></view><view><text>{{homeConfig.brand.slogan}}</text><text>{{homeConfig.brand.description}}</text></view></view>
+
+  <view class="quick-grid">
+    <view wx:for="{{quickEntries}}" wx:key="type" wx:if="{{item.enabled}}" class="quick-item" data-type="{{item.type}}" bindtap="openQuickEntry">
+      <image wx:if="{{item.icon}}" class="quick-icon quick-icon__image" src="{{item.icon}}" mode="aspectFit" />
+      <view wx:else class="quick-icon quick-icon--{{item.type}}"><view></view></view>
+      <text>{{item.title}}</text>
+    </view>
+  </view>
+
+  <view class="section-heading"><view><text class="section-heading__en">CURATED FOR YOU</text><text class="section-heading__title">品牌精选</text></view><text class="section-heading__more" bindtap="openStore">查看全部 ›</text></view>
+  <view wx:if="{{initialLoading}}" class="plan-skeleton"><view></view><view></view></view>
+  <view wx:elif="{{errorMessage && !plans.length}}" class="home-state"><empty-state icon="!" title="首页内容加载失败" description="请检查网络后重新加载" button-text="重新加载" bind:action="loadHomeData" /></view>
+  <view wx:elif="{{plans.length}}" class="plan-list">
+    <view wx:for="{{plans}}" wx:key="_id" class="brand-plan {{index % 2 ? 'brand-plan--deep' : ''}}" data-id="{{item._id}}" bindtap="openProduct">
+      <image wx:if="{{item.coverImage}}" class="brand-plan__image" src="{{item.coverImage}}" mode="aspectFit" />
+      <view wx:else class="brand-plan__image brand-plan__image--placeholder"><view></view></view>
+      <view class="brand-plan__body"><text class="brand-plan__tag">品牌方案</text><text class="brand-plan__name">{{item.name}}</text><text wx:if="{{item.displaySubtitle}}" class="brand-plan__subtitle">{{item.displaySubtitle}}</text><text class="brand-plan__summary">{{item.packageSummary}}</text><view class="brand-plan__bottom"><view><text class="brand-plan__price">¥{{item.priceDisplay}}</text><text class="brand-plan__sales">已售 {{item.salesCount}} 单</text></view><view class="brand-plan__button">查看详情<text>›</text></view></view></view>
+    </view>
+  </view>
+  <view wx:else class="home-state"><empty-state title="暂无推荐方案" description="更多品牌方案将陆续上线" /></view>
+
+  <view wx:if="{{homeConfig.brandServices.length}}" class="trust-strip">
+    <view wx:for="{{homeConfig.brandServices}}" wx:key="index"><image wx:if="{{item.icon}}" class="trust-icon trust-icon__image" src="{{item.icon}}" mode="aspectFit" /><view wx:else class="trust-icon trust-icon--generic"></view><text>{{item.title}}</text></view>
+  </view>
+  <view class="new-section"><view class="new-products-entry" bindtap="openNewProducts"><view><text class="section-heading__en">NEW ARRIVALS</text><text class="new-products-entry__title">新品即将上线</text><text class="new-products-entry__desc">前往商城探索更多精选产品</text></view><view class="new-products-entry__button">进入商城<text>›</text></view></view></view>
+</view>

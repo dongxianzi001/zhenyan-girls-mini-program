@@ -1,0 +1,23 @@
+<view class="page search-result-page">
+  <view class="result-heading">“{{keyword}}”的搜索结果</view>
+
+  <view wx:if="{{loading}}" class="status-box">正在搜索商品</view>
+  <view wx:elif="{{error}}" class="status-box status-box--error" bindtap="retry">
+    <text>{{error}}</text><text class="retry-text">点击重试</text>
+  </view>
+  <view wx:elif="{{products.length}}" class="product-list">
+    <view wx:for="{{products}}" wx:key="_id" class="product-item" data-id="{{item._id}}" bindtap="openProduct">
+      <image wx:if="{{item.coverImage}}" class="product-image" src="{{item.coverImage}}" mode="aspectFill" />
+      <view wx:else class="product-image product-image--placeholder"></view>
+      <view class="product-info">
+        <text class="product-name">{{item.name}}</text>
+        <text class="product-subtitle">{{item.subtitle}}</text>
+        <view class="price-row">
+          <text class="product-price">¥{{item.priceYuan}}</text>
+          <text wx:if="{{item.originalPriceFen > item.priceFen}}" class="original-price">¥{{item.originalPriceYuan}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+  <view wx:else class="status-box">没有找到相关商品</view>
+</view>

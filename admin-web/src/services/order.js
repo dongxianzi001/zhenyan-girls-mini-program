@@ -1,0 +1,11 @@
+import { callCloudFunction } from "./cloud";
+const call = (action, data) => callCloudFunction("adminOrderApi", Object.assign({ action }, data));
+export const listOrders = (options) => call("listOrders", options);
+export const getOrder = (orderId) => call("getOrder", { orderId });
+export const confirmPayment = (orderId) => call("confirmPayment", { orderId });
+export const rejectPaymentDeclaration = (orderId, reason) => call("rejectPaymentDeclaration", { orderId, reason });
+export const shipOrder = (data) => call("shipOrder", data);
+export const approveRefund = (orderId, remark) => call("approveRefund", { orderId, remark });
+export const rejectRefund = (orderId, remark) => call("rejectRefund", { orderId, remark });
+export const confirmRefunded = (orderId, remark) => call("confirmRefunded", { orderId, remark });
+export const uploadPaymentQr = (fileBase64, mimeType) => call("uploadPaymentQr", { fileBase64, mimeType });

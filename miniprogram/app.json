@@ -1,0 +1,58 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/plans/index",
+    "pages/category/index",
+    "pages/search-result/index",
+    "pages/cart/index",
+    "pages/mine/index",
+    "pages/product-detail/index",
+    "pages/order-confirm/index",
+    "pages/payment/index",
+    "pages/refund-apply/index",
+    "pages/order-list/index",
+    "pages/order-detail/index",
+    "pages/admin-orders/index",
+    "pages/admin-order-detail/index",
+    "pages/admin-products/index",
+    "pages/admin-product-edit/index",
+    "pages/admin-categories/index",
+    "pages/admin-category-edit/index",
+    "pages/referral/index",
+    "pages/replacement-apply/index",
+    "pages/team/index",
+    "pages/team-members/index",
+    "pages/team-member-detail/index",
+    "pages/team-orders/index",
+    "pages/growth-center/index",
+    "pages/rewards/index",
+    "pages/wallet/index",
+    "pages/withdraw/index",
+    "pages/profile/index",
+    "pages/address-list/index",
+    "pages/address-edit/index"
+  ],
+  "window": {
+    "backgroundColor": "#F8F5F2",
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#71444D",
+    "navigationBarTitleText": "\u81fb\u989c\u5c11\u5973",
+    "navigationBarTextStyle": "white"
+  },
+  "tabBar": {
+    "custom": true,
+    "color": "#7B8883",
+    "selectedColor": "#985F69",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "\u9996\u9875" },
+      { "pagePath": "pages/category/index", "text": "\u5546\u57ce" },
+      { "pagePath": "pages/cart/index", "text": "\u8d2d\u7269\u8f66" },
+      { "pagePath": "pages/mine/index", "text": "\u6211\u7684" }
+    ]
+  },
+  "sitemapLocation": "sitemap.json",
+  "style": "v2",
+  "lazyCodeLoading": "requiredComponents"
+}

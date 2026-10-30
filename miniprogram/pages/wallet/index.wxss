@@ -1,0 +1,28 @@
+.wallet-page { padding-bottom: 48rpx; }
+.wallet-skeleton view { height: 180rpx; margin-bottom: 28rpx; border-radius: var(--radius-lg); background: var(--ops-primary-soft); }
+.wallet-skeleton view:last-child { height: 180rpx; }
+.wallet-state { display: flex; align-items: center; flex-direction: column; gap: 24rpx; padding-top: 200rpx; color: var(--ops-text-secondary); }
+.wallet-state button, .withdraw-entry, .withdraw-unavailable { display: flex; align-items: center; justify-content: center; min-height: 68rpx; padding: 0 30rpx; border-radius: var(--radius-pill); background: var(--ops-primary); color: #fff; font-size: 24rpx; }
+.wallet-hero { display: flex; align-items: center; justify-content: space-between; gap: 24rpx; min-height: 150rpx; padding: 30rpx 32rpx; border-radius: var(--radius-lg); background: linear-gradient(135deg,var(--ops-primary-deep),var(--ops-primary)); box-shadow: var(--ops-shadow); color: #fff; }
+.wallet-label { display: block; font-size: 29rpx; font-weight: 600; }
+.wallet-note { display: block; margin-top: 10rpx; font-size: 22rpx; opacity: .8; }
+.withdraw-entry { flex: none; margin: 0; background: #fff; color: var(--ops-primary-deep); }
+.withdraw-unavailable { max-width: 290rpx; flex: none; box-sizing: border-box; background: rgba(255,255,255,.14); color: rgba(255,255,255,.78); line-height: 1.4; text-align: center; }
+.section-card { margin-top: var(--space-section); padding: 0 24rpx; border-radius: var(--radius-card); background: #fff; box-shadow: var(--ops-shadow); }
+.section-head { padding: 26rpx 0 14rpx; font-size: 30rpx; font-weight: 600; }
+.withdraw-row, .record-row { display: flex; align-items: center; justify-content: space-between; padding: 22rpx 0; border-top: 1rpx solid var(--ops-border); }
+.row-title { display: block; color: var(--ops-text); font-size: 28rpx; }
+.row-time { display: block; margin-top: 5rpx; color: var(--ops-text-muted); font-size: 22rpx; }
+.reject-reason { display: block; max-width: 430rpx; margin-top: 8rpx; color: #a85658; font-size: 22rpx; line-height: 1.45; }
+.row-status { display: flex; align-items: center; gap: 16rpx; }
+.status { color: var(--ops-text-secondary); font-size: 24rpx; }
+.status--PAID, .income { color: var(--ops-success); }
+.status--REJECTED, .status--CANCELLED, .expense { color: #b36d62; }
+.cancel-link { color: var(--ops-primary); font-size: 24rpx; }
+.record-amount { font-size: 27rpx; font-weight: 600; }
+.empty-inline { padding: 40rpx 0 48rpx; text-align: center; color: var(--ops-text-muted); font-size: 25rpx; }
+
+@media (max-width: 390px) {
+  .wallet-hero { align-items: flex-start; flex-direction: column; }
+  .withdraw-entry, .withdraw-unavailable { align-self: stretch; }
+}

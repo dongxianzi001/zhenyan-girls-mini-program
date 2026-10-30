@@ -1,0 +1,33 @@
+<view class="members-page">
+  <view class="filter-panel">
+    <view class="search-row"><input value="{{keyword}}" placeholder="搜索昵称或手机号后四位" bindinput="onKeywordInput" confirm-type="search" bindconfirm="submitSearch" /><button bindtap="submitSearch">搜索</button></view>
+    <view class="depth-filter"><text>关系层级</text><scroll-view scroll-x show-scrollbar="{{false}}"><view class="depth-options"><view wx:for="{{depthOptions}}" wx:key="value" class="{{depthIndex === index ? 'is-active' : ''}}" data-index="{{index}}" bindtap="onDepthChange">{{item.label}}</view></view></scroll-view></view>
+    <view class="filter-row">
+      <picker range="{{levelOptions}}" range-key="label" value="{{levelIndex}}" bindchange="onLevelChange"><view>{{levelOptions[levelIndex].label}} <text>⌄</text></view></picker>
+      <picker range="{{statusOptions}}" range-key="label" value="{{statusIndex}}" bindchange="onStatusChange"><view>{{statusOptions[statusIndex].label}} <text>⌄</text></view></picker>
+      <text class="total">共{{total}}人</text>
+    </view>
+  </view>
+  <view class="period-heading"><text>{{periodText}}</text><text>业绩与订单均按本季度统计</text></view>
+  <view wx:if="{{loading}}" class="skeleton"><view></view><view></view><view></view></view>
+  <empty-state wx:elif="{{error}}" icon="!" title="成员数据加载失败" description="{{error}}" button-text="重新加载" bind:action="retry" />
+  <view wx:elif="{{list.length}}" class="member-list">
+    <view wx:for="{{list}}" wx:key="_id" class="member-card {{item.participantStatus === 'INACTIVE' ? 'is-inactive' : ''}}" data-id="{{item._id}}" bindtap="openMember">
+      <view class="member-head">
+        <image wx:if="{{item.avatarUrl}}" src="{{item.avatarUrl}}" mode="aspectFill" />
+        <view wx:else class="member-avatar">{{item.avatarText}}</view>
+        <view class="member-main">
+          <view><text class="member-name">{{item.nickname}}</text><text class="level-tag">{{item.identityText}}</text><text class="relation-tag">{{item.relationText}}</text><text wx:if="{{item.participantStatus === 'INACTIVE'}}" class="status-tag">已退出</text></view>
+          <text>{{item.maskedPhone || '手机号未完善'}}</text><text>加入团队 {{item.boundAtText || '--'}}</text>
+        </view>
+        <text wx:if="{{item.canCopyPhone}}" class="contact-link" data-phone="{{item.contactPhone}}" catchtap="copyPhone">联系</text>
+        <text wx:elif="{{item.participantStatus === 'INACTIVE'}}" class="history-label">历史成员</text>
+        <text wx:else class="view-link">查看 ›</text>
+      </view>
+      <view class="member-metrics"><view><text>{{item.personalPerformanceText}}</text><text>个人业绩</text></view><view><text>{{item.teamPerformanceText}}</text><text>团队业绩</text></view><view><text>{{item.quarterEffectiveOrderCount}}</text><text>有效订单</text></view><view><text>{{item.directCount}}</text><text>直属人数</text></view></view>
+    </view>
+    <view wx:if="{{hasMore}}" class="load-more">{{loadingMore ? '正在加载' : '上拉加载更多'}}</view>
+    <view wx:else class="load-more">没有更多了</view>
+  </view>
+  <empty-state wx:else icon="团" title="未找到符合条件的团队成员" description="调整搜索条件或筛选项后再试试" />
+</view>
