@@ -22,6 +22,10 @@ async function findOne(collection, query) {
 }
 
 async function approveReplacementInTransaction({ db, transaction, record, reviewedBy, reviewRemark }) {
+  const policyError = new Error("人员顶替政策尚未确认，暂不能批准");
+  policyError.code = "REPLACEMENT_POLICY_UNDECIDED";
+  policyError.isBusinessError = true;
+  throw policyError;
   if (record.status === "APPROVED") return { replacement: record, idempotent: true };
   if (record.status !== "PENDING") {
     const error = new Error("仅待审核申请可以批准");

@@ -1,0 +1,23 @@
+<view class="growth-page">
+  <view wx:if="{{loading}}" class="skeleton"><view></view><view></view><view></view></view>
+  <empty-state wx:elif="{{error}}" icon="!" title="成长数据加载失败" description="{{error}}" button-text="重新加载" bind:action="retry" />
+  <block wx:else>
+    <view class="identity-card"><text class="eyebrow">臻颜少女 · 会员成长档案</text><text class="card-label">当前身份</text><text class="identity-name">{{identityText}}</text><text class="card-note">晋级按月统一生效，正常晋级后只升不降</text></view>
+    <view class="section-card"><view class="section-head"><view><text>成长数据</text><text>以下为已计入的数据</text></view></view>
+      <view class="metric-item"><view><text>终身晋级业绩</text><text>¥{{lifetimeYuan}}</text></view></view>
+      <view class="metric-item"><view><text>已绑定直属会员</text><text>{{directCount}} 人</text></view></view>
+      <view class="metric-item"><view><text>已处理合格直属购买人</text><text>{{qualifiedDirectCount}} 人</text></view></view>
+      <text class="complete-copy">订单收货后的业绩和资格可能仍在处理；以上数据不代表最终晋级结果。</text>
+      <view class="growth-actions"><button bindtap="openReferrals">查看推荐关系</button><button bindtap="openWallet">查看结算记录</button></view>
+    </view>
+    <view class="definition-card"><text>晋级说明</text><text wx:if="{{next}}">下一目标：{{next.label}}。{{next.requirements}}，两项条件须同时满足。</text><text wx:else>当前已是最高身份。</text><text>每月 1 日按上月底的合格业绩和培养资格判断。面膜参与合格业绩，但不增加合格直属购买人数；其他套餐按其资格配置计算。</text></view>
+  </block>
+  <view class="definition-card reward-rules"><text>奖励规则</text>
+    <text>直属奖：符合条件的订单确认收货后，按直属推荐关系计算合格商品金额的 20%。</text>
+    <text>团队奖：区代 3%、市代 5%、省代 8%；不同等级的合格团队市场分别按完整比例计算，同级独立市场不合并。</text>
+    <text>直属奖和团队奖按周结算，周二 22:00 截止、周三结算；恰好在截止时点确认收货的订单归入本期。</text>
+    <text>平级奖：按直属同级下级正式入账的团队奖计算，入账时判断双方等级；区代和市代为 50%，省代为 20%。</text>
+    <text>全国分红：当月合格销售额的两个 1% 池分别按达标人数均分、按独立月业绩分配；市代月业绩至少 5 万元，省代至少 10 万元。</text>
+    <text>本人自购不计本人团队业绩或团队奖。奖励结算入账并满足申请条件后，可申请提现。</text>
+  </view>
+</view>

@@ -2,8 +2,7 @@
   <view wx:if="{{status === 'loading'}}" class="detail-skeleton"><view class="detail-skeleton__visual"></view><view></view><view class="detail-skeleton__short"></view></view>
   <view wx:elif="{{status === 'error'}}" class="page-state page-state--error" bindtap="loadProduct">{{errorMessage}}，点击重试</view>
   <block wx:else>
-    <swiper wx:if="{{product.imageList.length}}" class="visual" indicator-dots indicator-color="#d9e4df" indicator-active-color="#1f7668"><swiper-item wx:for="{{product.imageList}}" wx:key="*this"><image class="visual-image" src="{{item}}" mode="aspectFill" /></swiper-item></swiper>
-    <view wx:else class="visual visual--placeholder"><view class="visual-orbit"></view><view class="visual-orbit visual-orbit--small"></view><view class="visual-glow"></view></view>
+    <swiper wx:if="{{product.imageUrls.length}}" class="visual" indicator-dots="{{product.imageUrls.length > 1}}" indicator-color="#d9e4df" indicator-active-color="#1f7668"><swiper-item wx:for="{{product.imageUrls}}" wx:key="*this"><image class="visual-image" src="{{item}}" mode="aspectFit" /></swiper-item></swiper>
 
     <view class="product-overview">
       <block wx:if="{{product.isPackage}}">
@@ -24,9 +23,10 @@
 
     <view wx:if="{{product.isPackage}}" class="content-section plan-content-section">
       <view class="section-heading"><view><text class="section-kicker">PLAN CONTENT</text><text>方案组成</text></view><text class="section-note">共 {{product.totalBoxes}} 盒</text></view>
-      <view class="plan-metrics"><view><text>{{product.packageItems.length}}</text><text>类产品组合</text></view><view><text>{{product.totalBoxes}}</text><text>总盒数</text></view><view><text>1</text><text>套 / 订单</text></view></view>
+      <view class="plan-metrics"><view><text>{{product.packageItems.length}}</text><text>类产品组合</text></view><view><text>{{product.totalBoxes}}</text><text>每套盒数</text></view></view>
       <view class="package-list"><view wx:for="{{product.packageItems}}" wx:key="name" class="package-row"><view><text class="package-index">{{index + 1}}</text><text>{{item.name}}</text></view><text>× {{item.quantity}}盒</text></view></view>
-      <view class="purchase-note"><text>购买须知</text><text>品牌合作方案每笔订单限购 1 套；如需再次购买，请重新创建订单。订单与物流进度可在“我的订单”中查询。</text></view>
+      <view class="quantity-row"><text>购买数量</text><view class="stepper"><button bindtap="decreaseQuantity">−</button><text>{{quantity}}套</text><button bindtap="increaseQuantity">+</button></view></view>
+      <view class="purchase-note"><text>购买须知</text><text>订单与物流进度可在“我的订单”中查询。</text></view>
     </view>
 
     <view wx:else class="content-section">
@@ -40,6 +40,6 @@
   <view wx:if="{{status === 'success'}}" class="bottom-actions">
     <button wx:if="{{!product.isPackage}}" class="cart-link" bindtap="openCart">购物车</button>
     <button wx:if="{{!product.isPackage}}" class="secondary" loading="{{cartAdding}}" disabled="{{!canPurchase || cartAdding}}" bindtap="addToCart">加入购物车</button>
-    <button class="primary {{product.isPackage ? 'primary--wide' : ''}}" disabled="{{!canPurchase}}" bindtap="buyNow">{{product.isPackage ? '立即购买方案' : '立即购买'}}</button>
+    <button class="primary {{product.isPackage ? 'primary--wide' : ''}}" disabled="{{!canPurchase || checkoutNavigating}}" loading="{{checkoutNavigating}}" bindtap="buyNow">{{product.isPackage ? '立即购买方案' : '立即购买'}}</button>
   </view>
 </view>

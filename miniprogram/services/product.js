@@ -1,5 +1,6 @@
 const { fenToYuan } = require("../utils/money");
 const cloud = require("../utils/cloud");
+const { withTimeout } = require("../utils/timeout");
 
 const DEFAULT_STOREFRONT_CONFIG = Object.freeze({
   storefrontMode: "PACKAGE_ONLY",
@@ -52,11 +53,11 @@ function toViewProduct(product) {
   const packageQuantity = Number.isInteger(Number(source.packageQuantity)) && Number(source.packageQuantity) >= 1 ? Number(source.packageQuantity) : 1;
   const minPackageBuy = Number.isInteger(Number(source.minPackageBuy)) && Number(source.minPackageBuy) >= 1 ? Number(source.minPackageBuy) : 1;
   const maxPackageBuy = Number.isInteger(Number(source.maxPackageBuy)) && Number(source.maxPackageBuy) >= 1 ? Number(source.maxPackageBuy) : 0;
-  const coverImage = String(source.coverImage || source.mainImage || "");
-  const imageList = (Array.isArray(source.detailImages) ? source.detailImages : (Array.isArray(source.images) ? source.images : [])).filter(Boolean);
-  if (coverImage && imageList.indexOf(coverImage) === -1) {
-    imageList.unshift(coverImage);
-  }
+  const detailImages = Array.isArray(source.detailImages) ? source.detailImages : [];
+  const legacyImages = Array.isArray(source.images) ? source.images : [];
+  const imageList = [...new Set([source.coverImage, source.mainImage, ...detailImages, ...legacyImages]
+    .filter((value) => typeof value === "string" && value.trim()).map((value) => value.trim()))];
+  const coverImage = imageList[0] || "";
   const packageSummary = buildPackageSummary(source);
   const subtitle = String(source.subtitle || "").trim();
   const displaySubtitle = productType === "PACKAGE"
@@ -113,7 +114,7 @@ function getStorefrontConfig(options) {
   const refresh = options && options.refresh === true;
   if (!refresh && storefrontConfigCache) return Promise.resolve(storefrontConfigCache);
   if (storefrontConfigPromise) return storefrontConfigPromise;
-  storefrontConfigPromise = callProductApi("getStorefrontConfig").then((data) => {
+  storefrontConfigPromise = withTimeout(callProductApi("getStorefrontConfig"), 12000).then((data) => {
     storefrontConfigCache = normalizeStorefrontConfig(data);
     return storefrontConfigCache;
   }).finally(() => { storefrontConfigPromise = null; });
@@ -124,9 +125,32 @@ function getCategories() {
   return callProductApi("getCategories");
 }
 
+async function resolveProductImages(products, includeGallery = false) {
+  const envId = cloud.getCloudEnvironment?.()?.envId;
+  const prefix = envId ? `cloud://${envId}.` : "";
+  const isVisible = (id) => !id.startsWith("cloud://") || !prefix || id.startsWith(prefix);
+  const candidates = products.map((product) => product.imageList.filter(isVisible));
+  const cloudIds = [...new Set(candidates.flatMap((ids) => includeGallery ? ids : ids.slice(0, 1))
+    .filter((id) => prefix && id.startsWith(prefix)))];
+  const urls = new Map();
+  for (let offset = 0; offset < cloudIds.length; offset += 50) {
+    try {
+      const result = await withTimeout(cloud.getTempFileURL(cloudIds.slice(offset, offset + 50)), 4000);
+      for (const file of result.fileList || []) {
+        if ((file.status == null || Number(file.status) === 0) && /^https:\/\//i.test(file.tempFileURL || "")) {
+          urls.set(file.fileID, file.tempFileURL);
+        }
+      }
+    } catch (_) { /* Keep same-environment file IDs for the native image loader. */ }
+  }
+  const display = (id) => urls.get(id) || id;
+  return products.map((product, index) => ({ ...product, coverImageUrl: display(candidates[index][0]) || "",
+    ...(includeGallery ? { imageUrls: [...new Set(candidates[index].map(display))] } : {}) }));
+}
+
 function getProducts(options) {
-  return callProductApi("getProducts", options).then((result) => Object.assign({}, result, {
-    list: (result.list || []).map(toViewProduct)
+  return callProductApi("getProducts", options).then(async (result) => Object.assign({}, result, {
+    list: await resolveProductImages((result.list || []).map(toViewProduct))
   }));
 }
 
@@ -135,7 +159,10 @@ function getRecommendedProducts(options) {
 }
 
 function getProductDetail(productId) {
-  return callProductApi("getProductDetail", { productId }).then(toViewProduct);
+  return callProductApi("getProductDetail", { productId }).then(async (product) => {
+    const [view] = await resolveProductImages([toViewProduct(product)], true);
+    return view;
+  });
 }
 
 function validateCheckout(items) {

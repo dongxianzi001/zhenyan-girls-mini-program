@@ -1,0 +1,20 @@
+const assert = require("assert");
+const { evaluateNextPromotion } = require("../../cloudfunctions/shared/v3-promotion-eligibility");
+const facts = (level, amount, direct = [], proofs = []) => ({ currentLevel: level, lifetimePerformanceFen: amount, qualifiedDirectMemberIds: direct, cultivationProofs: proofs });
+const proof = (memberId, qualificationLevel, source = "AUTO") => ({ memberId, qualificationLevel, source });
+
+assert.strictEqual(evaluateNextPromotion(facts("MEMBER", 10000000, ["a", "b", "c"])).eligible, true);
+assert.strictEqual(evaluateNextPromotion(facts("MEMBER", 10000000, ["a", "b"])).eligible, false);
+assert.strictEqual(evaluateNextPromotion(facts("MEMBER", 9999999, ["a", "b", "c"])).eligible, false);
+assert.strictEqual(evaluateNextPromotion(facts("MEMBER", 10000000, ["a", "a", "b"])).eligible, false);
+const district = [proof("a1", "DISTRICT"), proof("a2", "DISTRICT"), proof("a3", "DISTRICT")];
+assert.strictEqual(evaluateNextPromotion(facts("DISTRICT", 50000000, [], district)).eligible, true);
+assert.strictEqual(evaluateNextPromotion(facts("DISTRICT", 49999999, [], district)).eligible, false);
+assert.strictEqual(evaluateNextPromotion(facts("DISTRICT", 50000000, [], [district[0], district[0], district[1]])).eligible, false);
+assert.strictEqual(evaluateNextPromotion(facts("DISTRICT", 50000000, [], [district[0], district[1], proof("a3", "DISTRICT", "MANUAL")])).eligible, false);
+assert.strictEqual(evaluateNextPromotion(facts("CITY", 100000000, [], [proof("a", "CITY"), proof("b", "CITY")])).eligible, true);
+assert.strictEqual(evaluateNextPromotion(facts("CITY", 100000000, [], [proof("a", "CITY")])).eligible, false);
+assert.strictEqual(evaluateNextPromotion(facts("CITY", 99999999, [], [proof("a", "CITY"), proof("b", "CITY")])).eligible, false);
+assert.deepStrictEqual(evaluateNextPromotion(facts("PROVINCE", 0)), { nextLevel: null, eligible: false });
+assert.throws(() => evaluateNextPromotion(facts("MEMBER", -1)), RangeError);
+console.log("V3 promotion eligibility tests passed");

@@ -1,0 +1,46 @@
+.growth-page { min-height: 100vh; padding: 24rpx 26rpx 60rpx; background: var(--ops-background); box-sizing: border-box; color: var(--ops-text); }
+.identity-card { display: flex; min-height: 252rpx; flex-direction: column; padding: 38rpx; border-radius: 28rpx; background: linear-gradient(135deg,var(--ops-primary-deep),var(--ops-primary),#bd8883); color: #fff; box-sizing: border-box; }
+.eyebrow { color: rgba(255,255,255,.7); font-size: 21rpx; }
+.card-label { margin-top: 32rpx; font-size: 24rpx; opacity: .82; }
+.identity-name { margin-top: 6rpx; font-size: 52rpx; font-weight: 650; }
+.card-note { margin-top: 16rpx; font-size: 23rpx; opacity: .8; }
+.section-card, .definition-card { margin-top: 24rpx; padding: 30rpx; border-radius: 24rpx; background: #fff; box-shadow: var(--ops-shadow); }
+.section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20rpx; }
+.section-head > view { display: flex; min-width: 0; flex-direction: column; }
+.section-head > view > text:first-child { color: var(--ops-text); font-size: 31rpx; font-weight: 650; }
+.section-head > view > text:last-child { margin-top: 7rpx; color: var(--ops-text-muted); font-size: 22rpx; }
+.section-head > text { flex: none; color: var(--ops-primary); font-size: 23rpx; }
+.logic-note { display: block; margin-top: 24rpx; padding: 14rpx 18rpx; border-radius: 14rpx; background: var(--ops-primary-ghost); color: var(--ops-primary-deep); font-size: 23rpx; font-weight: 600; }
+.metric-item { margin-top: 24rpx; }
+.metric-item > view:first-child { display: flex; justify-content: space-between; gap: 16rpx; color: var(--ops-text-secondary); font-size: 24rpx; }
+.metric-item > view:first-child text:last-child { flex: none; color: var(--ops-text); font-weight: 600; }
+.or-divider { display: flex; align-items: center; gap: 14rpx; margin-top: 20rpx; color: var(--ops-primary); font-size: 21rpx; }
+.or-divider::before, .or-divider::after { content: ""; height: 1rpx; flex: 1; background: var(--ops-border); }
+.progress-track { height: 12rpx; margin-top: 14rpx; overflow: hidden; border-radius: 999rpx; background: var(--ops-primary-soft); }
+.progress-track > view { height: 100%; border-radius: inherit; background: var(--ops-primary); }
+.complete-copy { display: block; padding-top: 30rpx; color: var(--ops-text-secondary); font-size: 25rpx; }
+.growth-actions { display: flex; gap: 16rpx; margin-top: 24rpx; }
+.growth-actions button { flex: 1; min-width: 0; margin: 0; font-size: 24rpx; color: var(--ops-primary-deep); }
+.quarter-value { display: flex; flex-direction: column; margin-top: 32rpx; }
+.quarter-value text:first-child { color: var(--ops-text-secondary); font-size: 23rpx; }
+.quarter-value text:last-child { margin-top: 7rpx; color: var(--ops-primary-deep); font-size: 50rpx; font-weight: 650; }
+.progress-track--quarter { height: 16rpx; }
+.quarter-result { display: flex; justify-content: space-between; gap: 18rpx; margin-top: 14rpx; color: var(--ops-text-secondary); font-size: 23rpx; }
+.quarter-result text:first-child { min-width: 0; }
+.quarter-result text:last-child { flex: none; color: var(--ops-primary); }
+.tier-list { margin-top: 20rpx; }
+.tier-row { display: grid; align-items: center; grid-template-columns: 1fr 1fr 64rpx; min-height: 92rpx; border-top: 1rpx solid var(--ops-border); color: var(--ops-text-secondary); font-size: 25rpx; }
+.tier-row > view { display: flex; flex-direction: column; }
+.tier-row > view text:first-child { color: var(--ops-text); font-weight: 600; }
+.tier-row > view text:last-child { margin-top: 4rpx; color: var(--ops-text-muted); font-size: 20rpx; }
+.tier-row > text:last-child { color: var(--ops-primary); text-align: right; }
+.tier-row.is-reached, .tier-row.is-reached > text:last-child { color: var(--ops-success); }
+.definition-card { display: flex; flex-direction: column; color: var(--ops-text-secondary); font-size: 23rpx; line-height: 1.75; }
+.definition-card text:first-child { margin-bottom: 8rpx; color: var(--ops-text); font-size: 28rpx; font-weight: 600; }
+.skeleton view { height: 240rpx; margin-bottom: 24rpx; border-radius: 24rpx; background: linear-gradient(90deg,#eee7e4,#faf8f6,#eee7e4); animation: pulse 1.3s infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+
+@media (max-width: 390px) {
+  .section-head > text { max-width: 190rpx; text-align: right; }
+  .metric-item > view:first-child { align-items: flex-start; flex-direction: column; gap: 6rpx; }
+}

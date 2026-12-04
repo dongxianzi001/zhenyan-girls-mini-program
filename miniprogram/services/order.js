@@ -4,6 +4,11 @@ const { getOrderStatusMeta } = require("../config/order");
 const cloud = require("../utils/cloud");
 const userService = require("./user");
 
+const ORDER_MESSAGES = {
+  V3_MEMBER_NOT_READY: "请先完成会员初始化",
+  V3_PACKAGE_ONLY: "商城目前仅支持套餐购买"
+};
+
 function stagedError(error, stage, fallbackCode, fallbackMessage) {
   const value = error instanceof Error ? error : new Error(fallbackMessage);
   value.code = value.code || fallbackCode;
@@ -39,7 +44,7 @@ async function callOrderApi(action, data) {
   }
   const result = response && response.result || {};
   if (!result.success) {
-    const error = new Error(result.message || "订单服务暂不可用，请稍后重试");
+    const error = new Error(ORDER_MESSAGES[result.code] || result.message || "订单服务暂不可用，请稍后重试");
     error.code = result.code || "INTERNAL_ERROR";
     throw stagedError(error, "ORDER_API_BUSINESS_ERROR", error.code, error.message);
   }
@@ -74,15 +79,19 @@ function toViewOrder(order) {
     payAmountYuan: fenToYuan(source.payAmountFen),
     statusText: statusMeta.label,
     statusType: statusMeta.type,
-    statusNote: statusMeta.note,
-    canCancel: statusMeta.userActions.indexOf("cancel") >= 0,
-    canPay: statusMeta.userActions.indexOf("pay") >= 0,
+    statusNote: source.economicDomain === "V3" && source.status === "SHIPPED"
+      ? "收到商品后可确认收货，未确认的订单发货满7天后自动确认"
+      : statusMeta.note,
+    canCancel: source.economicDomain === "V3" && statusMeta.userActions.indexOf("cancel") >= 0,
+    canPay: source.economicDomain === "V3" && statusMeta.userActions.indexOf("pay") >= 0,
     canRequestRefund: statusMeta.userActions.indexOf("requestRefund") >= 0,
-    canConfirmReceipt: statusMeta.userActions.indexOf("confirmReceipt") >= 0,
+    canConfirmReceipt: source.economicDomain === "V3" && source.status === "SHIPPED",
     createdAtText: formatDateTime(source.createdAt),
     paidAtText: formatDateTime(source.paidAt),
     paymentDeclaredAtText: formatDateTime(source.paymentDeclaration && source.paymentDeclaration.declaredAt),
     refundRequestedAtText: formatDateTime(source.refundRequest && source.refundRequest.requestedAt),
+    refundAmountYuan: source.refundRequest && Number.isSafeInteger(source.refundRequest.amountFen) && source.refundRequest.amountFen >= 0
+      ? fenToYuan(source.refundRequest.amountFen) : "",
     refundedAtText: formatDateTime(source.refundedAt),
     shippedAtText: formatDateTime(source.shippedAt),
     receivedAtText: formatDateTime(source.receivedAt),
@@ -100,6 +109,10 @@ function createOrder(data) {
   }));
 }
 
+function findMyOrderByRequest(clientRequestId) {
+  return callOrderApi("findMyOrderByRequest", { clientRequestId });
+}
+
 function getMyOrders(options) {
   return callOrderApi("listMyOrders", options).then((result) => Object.assign({}, result, {
     list: (result.list || []).map(toViewOrder)
@@ -107,9 +120,13 @@ function getMyOrders(options) {
 }
 
 function getOrderDetail(orderId) {
-  return callOrderApi("getOrderDetail", { orderId }).then((result) => ({
-    order: toViewOrder(result.order)
-  }));
+  return callOrderApi("getOrderDetail", { orderId }).then((result) => {
+    const order = toViewOrder(result.order);
+    if (result.order?.legacyReceiptAvailable === true && order.status === "SHIPPED") {
+      order.canConfirmReceipt = true;
+    }
+    return { order };
+  });
 }
 
 function cancelOrder(orderId) {
@@ -162,6 +179,7 @@ function getMyOrderSummary() {
 module.exports = {
   toViewOrder,
   createOrder,
+  findMyOrderByRequest,
   getMyOrders,
   getOrderDetail,
   cancelOrder,

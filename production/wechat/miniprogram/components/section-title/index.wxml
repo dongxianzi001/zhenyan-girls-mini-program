@@ -1,0 +1,4 @@
+<view class="section-title">
+  <text class="section-title__text">{{title}}</text>
+  <text wx:if="{{actionText}}" class="section-title__action" bindtap="onTapAction">{{actionText}}</text>
+</view>

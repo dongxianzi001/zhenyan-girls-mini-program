@@ -1,0 +1,55 @@
+<view class="page referral-page">
+  <view wx:if="{{loading && !hasLoaded}}" class="status-panel"><view class="skeleton-line"></view><view class="skeleton-line skeleton-line--short"></view></view>
+  <empty-state wx:elif="{{error && !hasLoaded}}" icon="!" title="数据加载失败" description="{{error}}" button-text="重新加载" bind:action="loadReferralData" />
+  <block wx:else>
+    <view wx:if="{{error}}" class="status-panel" bindtap="loadReferralData">推荐信息更新失败，显示的是上次结果。点击重试</view>
+    <view class="section card relation-card">
+      <text class="block-title">当前推荐关系</text>
+      <view wx:if="{{info.referrer}}" class="relation-row"><image wx:if="{{info.referrer.avatarUrl}}" class="avatar" src="{{info.referrer.avatarUrl}}" mode="aspectFill" /><view wx:else class="avatar avatar--placeholder">荐</view><view class="relation-content"><text>{{info.referrer.nickname}}</text><text>正式绑定 {{info.referrer.boundAtText}}</text></view></view>
+      <view wx:elif="{{info.canAcceptInvite && info.candidate}}" class="relation-content relation-content--pending"><text>待生效推荐人 {{info.candidate.nickname || '微信用户'}}</text><text wx:if="{{info.candidate.levelText}}">{{info.candidate.levelText}}</text><text>首次确认收货后正式加入对方团队。</text></view>
+      <view wx:elif="{{!info.canAcceptInvite}}" class="relation-content relation-content--empty">
+        <text>暂无正式推荐人</text>
+        <text wx:if="{{info.receiptReferralStatus === 'RECEIPT_REVIEW_REQUIRED'}}">已收货，推荐记录待核对。请联系客服核查首单和邀请码记录。</text>
+        <text wx:elif="{{info.receiptReferralStatus === 'RECEIVED_UNBOUND' || info.inviteUnavailableReason === 'WINDOW_CLOSED'}}">首次收货时没有推荐记录。若你在收货前已填过邀请码，请联系客服核对。</text>
+        <text wx:elif="{{info.inviteUnavailableReason === 'ACCOUNT_INACTIVE'}}">当前账号不可建立推荐关系，请联系平台核对。</text>
+        <text wx:else>当前不可填写邀请码，请联系平台核对。</text>
+      </view>
+      <view wx:else class="relation-content relation-content--empty"><text>暂无正式推荐人</text></view>
+      <view wx:if="{{info.receiptReferralStatus || info.inviteUnavailableReason === 'WINDOW_CLOSED'}}" class="manual-invite">
+        <button class="manual-invite-button" open-type="contact">联系客服</button>
+      </view>
+      <view wx:if="{{inviteCheckPending}}" class="relation-content relation-content--pending"><text>邀请码请求可能仍在处理中，请稍后刷新核对。</text><button bindtap="loadReferralData">刷新推荐关系</button></view>
+    </view>
+
+    <view class="section card relation-card upper-invite">
+      <text class="block-title">填写上级邀请码</text>
+      <block wx:if="{{info.canAcceptInvite}}">
+        <text class="referral-note">输入好友的邀请码，首次确认收货后加入对方团队。</text>
+        <input class="upper-invite-input" value="{{inviteCodeInput}}" maxlength="12" placeholder="请输入上级邀请码"
+          disabled="{{inviteSubmitting || inviteCheckPending}}" bindinput="onInviteCodeInput" />
+        <text wx:if="{{inviteError || sharedInviteError}}" class="invite-error">{{inviteError || sharedInviteError}}</text>
+        <button class="manual-invite-button upper-invite-button" loading="{{inviteVerifying}}"
+          disabled="{{inviteVerifying || inviteSubmitting || inviteCheckPending}}" bindtap="verifyInviteCode">验证邀请码</button>
+        <view wx:if="{{verifiedInvite}}" class="verified-invite">
+          <text class="verified-name">邀请人 {{verifiedInvite.nickname}}</text>
+          <text>{{verifiedInvite.levelText}}</text>
+          <button class="manual-invite-button upper-invite-button" bindtap="submitInviteCode" loading="{{inviteSubmitting}}"
+            disabled="{{inviteSubmitting || inviteCheckPending}}">确认加入</button>
+        </view>
+      </block>
+      <text wx:elif="{{info.referrer}}" class="referral-note">推荐关系已正式绑定，无法自行更换。</text>
+      <text wx:elif="{{info.receiptReferralStatus || info.inviteUnavailableReason === 'WINDOW_CLOSED'}}" class="referral-note">首次收货后的推荐情况，请查看上方记录。</text>
+      <text wx:else class="referral-note">当前账号暂不可填写邀请码。</text>
+    </view>
+
+    <view class="section card referral-head">
+      <text class="referral-title">邀请伙伴</text><text class="referral-note">我的邀请码</text><text class="invite-code">{{info.inviteCode || '暂不可用'}}</text>
+      <view class="invite-actions"><button class="copy-button" disabled="{{!info.inviteCode}}" bindtap="copyInviteCode">复制邀请码</button><view class="invite-secondary"><button class="share-button" disabled="{{!info.inviteCode}}" open-type="share">微信分享</button><button class="qr-button" disabled="{{!info.inviteCode}}" loading="{{qrLoading}}" bindtap="loadInviteQrCode">邀请二维码</button></view></view>
+      <text wx:if="{{!info.inviteCode}}" class="referral-note" bindtap="loadReferralData">邀请码暂不可用，点击重试</text>
+      <image wx:if="{{inviteQrFileId}}" class="invite-qr" src="{{inviteQrFileId}}" mode="aspectFit" bindtap="loadInviteQrCode" />
+      <text class="referral-note">分享给好友，让好友加入你的团队。</text>
+    </view>
+
+    <view class="section card direct-card" bindtap="openDirectMembers"><view><text class="block-title">我的直属成员</text><text class="direct-description">已正式绑定的直属伙伴</text></view><view class="direct-count"><text>{{info.directCount}}</text><text>人</text><text class="direct-arrow">›</text></view></view>
+  </block>
+</view>

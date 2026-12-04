@@ -20,13 +20,15 @@ function testToolsEntryPlugin(mode) {
   }
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, root, 'VITE_')
   assertAdminProductionConfig({
     mode,
+    isBuild: command === "build",
     appEnv: env.VITE_APP_ENV,
     configuredEnvId: env.VITE_CLOUDBASE_ENV_ID,
-    publishableKey: env.VITE_CLOUDBASE_PUBLISHABLE_KEY
+    publishableKey: env.VITE_CLOUDBASE_PUBLISHABLE_KEY,
+    formalRelease: env.VITE_V3_FORMAL_ADMIN_RELEASE
   })
   return {
     plugins: [testToolsEntryPlugin(mode), vue()],

@@ -4,6 +4,8 @@
 .tab { position: relative; display: inline-flex; min-height: 82rpx; flex: none; align-items: center; margin: 0 20rpx; color: var(--ops-text-secondary); font-size: 25rpx; }
 .tab.is-active { color: var(--ops-primary); font-weight: 600; }
 .tab.is-active::after { content: ""; position: absolute; left: 20%; right: 20%; bottom: 5rpx; height: 5rpx; border-radius: 999rpx; background: var(--ops-primary); }
+.history-entry, .history-note { display: block; padding: 16rpx 4rpx; color: var(--ops-text-secondary); font-size: 24rpx; }
+.history-entry { color: var(--ops-primary); text-align: right; }
 .status-box { color: #817a76; font-size: 26rpx; padding: 140rpx 0; text-align: center; }
 .status-box--error { color: #a35b63; }
 .order-card { margin-bottom: 18rpx; padding: 0 28rpx; box-shadow: 0 6rpx 20rpx rgba(24,66,58,.04); }

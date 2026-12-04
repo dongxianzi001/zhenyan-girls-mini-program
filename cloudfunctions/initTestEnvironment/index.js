@@ -1,3 +1,4 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
 const cloud = require("wx-server-sdk");
 const cloudbase = require("@cloudbase/node-sdk");
 const { executeAction } = require("./lib/actions");
@@ -41,6 +42,7 @@ function failure(error) {
 }
 
 exports.main = async (event = {}, runtimeContext = {}) => {
+  if (!isTestRuntime(process.env, runtimeContext)) return { success: false, code: "TEST_ENVIRONMENT_REQUIRED", message: "仅允许指定测试环境" };
   const diagnostic = resolveRuntimeEnvironment({
     processEnv: process.env,
     runtimeContext,

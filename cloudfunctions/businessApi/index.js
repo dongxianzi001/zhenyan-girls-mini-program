@@ -1,3 +1,5 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
+const { inFormalEnvironment } = require("./_shared/v3-formal-order-runtime");
 const cloud = require("wx-server-sdk");
 const { resolveWechatOpenId, assertWechatUserIdentity } = require("./_shared/wechat-identity");
 const { AGENT_LEVEL, getPeriodKey } = require("./_shared/agent-level");
@@ -53,7 +55,9 @@ async function findOne(collection, query) {
 
 async function currentUser() {
   const currentOpenid = openid();
-  const user = await findOne(db.collection(COLLECTIONS.users), { openid: currentOpenid });
+  const result = await db.collection(COLLECTIONS.users).where({ openid: currentOpenid }).limit(2).get();
+  if (result.data.length > 1) throw business("USER_IDENTITY_AMBIGUOUS", "用户身份存在重复记录，请联系管理员");
+  const user = result.data[0];
   if (!user) throw business("USER_NOT_FOUND", "用户资料不存在，请重新进入小程序后重试");
   return assertWechatUserIdentity(user, currentOpenid, business);
 }
@@ -126,9 +130,9 @@ async function orderStatusAggregate(userOpenid) {
     .match({ openid: userOpenid })
     .group({ _id: "$status", count: aggregate.sum(1) })
     .end();
-  const counts = { all: 0, PENDING_PAYMENT: 0, PAYMENT_REVIEW: 0, PAID: 0, SHIPPED: 0, RECEIVED: 0, REFUND_REVIEW: 0, REFUND_PENDING: 0, REFUNDED: 0, CLOSED: 0 };
+  const counts = { all: 0, PENDING_PAYMENT: 0, PAYMENT_REVIEW: 0, PAID: 0, SHIPPED: 0, RECEIVED: 0, REFUND_REVIEW: 0, REFUND_PENDING: 0, REFUNDING: 0, REFUNDED: 0, CLOSED: 0 };
   (result.list || []).forEach((item) => { counts[item._id] = asNumber(item.count); counts.all += asNumber(item.count); });
-  counts.REFUND = counts.REFUND_REVIEW + counts.REFUND_PENDING + counts.REFUNDED;
+  counts.REFUND = counts.REFUND_REVIEW + counts.REFUND_PENDING + counts.REFUNDING + counts.REFUNDED;
   return counts;
 }
 
@@ -190,11 +194,11 @@ async function getMyDashboard() {
       nickname: referrer.nickname || "微信用户",
       avatarUrl: referrer.avatarUrl || "",
       maskedPhone: maskPhone(referrer.phone),
-      contactPhone: referrer.phone || "",
+      contactPhone: "",
       identityLevel: referrerProfile && referrerProfile.identityLevel || AGENT_LEVEL.MEMBER,
       participantStatus: normalizeStatus(referrer.participantStatus),
       boundAt: user.referralBoundAt || null,
-      canCopyPhone: Boolean(referrer.phone)
+      canCopyPhone: false
     } : null,
     qualificationRules: rules
   };
@@ -261,13 +265,13 @@ function memberView(user, metrics, directContact) {
   const profile = metrics.profileMap[user._id] || {};
   const quarterly = metrics.quarterlyMap[user._id] || {};
   const participantStatus = normalizeStatus(user.participantStatus);
-  const canCopyPhone = directContact && participantStatus === "ACTIVE" && Boolean(user.phone);
+  const canCopyPhone = false;
   return {
     _id: user._id,
     nickname: user.nickname || "微信用户",
     avatarUrl: user.avatarUrl || "",
     maskedPhone: maskPhone(user.phone),
-    contactPhone: canCopyPhone ? user.phone || "" : "",
+    contactPhone: "",
     canCopyPhone,
     identityLevel: profile.identityLevel || AGENT_LEVEL.MEMBER,
     participantStatus,
@@ -352,10 +356,14 @@ async function listMyTeamOrders(params) {
   const team = await collectDescendants(user._id);
   const teamUsers = team.list.filter((item) => item.openid);
   const orders = [];
+  let scannedOrderCount = 0;
   for (const batch of chunks(teamUsers.map((item) => item.openid), QUERY_BATCH_SIZE)) {
-    const rows = await readAll(db.collection(COLLECTIONS.orders), { openid: command.in(batch) }, Math.max(0, MAX_TEAM_ORDERS - orders.length));
-    orders.push.apply(orders, rows);
-    if (orders.length >= MAX_TEAM_ORDERS) break;
+    const rows = await readAll(db.collection(COLLECTIONS.orders), { openid: command.in(batch) }, MAX_TEAM_ORDERS - scannedOrderCount);
+    scannedOrderCount += rows.length;
+    // This endpoint authorizes through legacy referral relationships only.
+    // Never reveal V3 or unknown-domain orders through those relationships.
+    orders.push.apply(orders, rows.filter((order) => order.economicDomain == null || order.economicDomain === "" || order.economicDomain === "V2"));
+    if (scannedOrderCount >= MAX_TEAM_ORDERS) break;
   }
   orders.sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
   const performanceRows = await readAll(db.collection(COLLECTIONS.performance), { ancestorUserIds: user._id }, MAX_TEAM_ORDERS);
@@ -385,11 +393,15 @@ async function listMyTeamOrders(params) {
     pageSize,
     total: orders.length,
     hasMore: currentPage * pageSize < orders.length,
-    truncated: team.truncated || orders.length >= MAX_TEAM_ORDERS
+    truncated: team.truncated || scannedOrderCount >= MAX_TEAM_ORDERS
   };
 }
 
-exports.main = async (event = {}) => {
+exports.main = async (event = {}, context = {}) => {
+  // Older production clients still use these read-only historical views.
+  if (!isTestRuntime(process.env, context) && !inFormalEnvironment(process.env, context)) {
+    return failure("BUSINESS_ENVIRONMENT_REQUIRED", "当前环境不支持经营数据查询");
+  }
   try {
     const params = input(event);
     if (params.action === "getMyDashboard") return success(await getMyDashboard());

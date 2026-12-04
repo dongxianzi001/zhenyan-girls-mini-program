@@ -3,9 +3,9 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const TARGET_FILE = path.join(ROOT, "miniprogram", "config", "build-target.js");
-const ENVIRONMENT_FILE = path.join(ROOT, "miniprogram", "config", "environment.js");
-const PREVIEW_FILE = path.join(ROOT, "miniprogram", "config", "ui-preview.js");
-const VALID_TARGETS = ["development", "production-review"];
+const environment = require(path.join(ROOT, "miniprogram", "config", "environment.js"));
+const targets = require(path.join(ROOT, "miniprogram", "config", "environment-targets.js"));
+const VALID_TARGETS = ["development", "production-review", "production-release"];
 const requestedTarget = String(process.argv[2] || "").trim();
 
 function fail(message) { throw new Error(message); }
@@ -16,52 +16,35 @@ if (!VALID_TARGETS.includes(requestedTarget)) {
 }
 
 const content = [
-  "// Keep the checked-in default on development. The review preparation script",
-  "// changes only this value and the restore script switches it back immediately.",
+  "// Keep the checked-in default on development. Use the build-target script",
+  "// for local packaging, then run miniprogram:restore-development.",
   `const BUILD_TARGET = "${requestedTarget}";`,
   "",
   "module.exports = { BUILD_TARGET };",
   ""
 ].join("\n");
-const previousContent = fs.readFileSync(TARGET_FILE, "utf8");
-
 try {
-  fs.writeFileSync(TARGET_FILE, content, "utf8");
-  delete require.cache[require.resolve(TARGET_FILE)];
-  delete require.cache[require.resolve(ENVIRONMENT_FILE)];
-  delete require.cache[require.resolve(PREVIEW_FILE)];
-  const targets = require(path.join(ROOT, "miniprogram", "config", "environment-targets.js"));
-  const environment = require(ENVIRONMENT_FILE);
-  const preview = require(PREVIEW_FILE);
-
   if (targets.TEST_CLOUDBASE_ENV_ID !== "zhenyan-test-d2grtc0azb3718b06") fail("unexpected TEST CloudBase environment");
   if (targets.PRODUCTION_CLOUDBASE_ENV_ID !== "cloud1-d0gg4j781065160fc") fail("unexpected production CloudBase environment");
-  if (environment.BUILD_TARGET !== requestedTarget) fail("written target was not loaded");
-
-  const versions = ["develop", "trial", "release", "review-runtime-unknown"];
-  const resolved = versions.map((envVersion) => environment.resolveCloudEnvironment(envVersion));
-  if (requestedTarget === "production-review") {
-    if (resolved.some((item) => !item.valid || item.envId !== targets.PRODUCTION_CLOUDBASE_ENV_ID || item.environmentName !== "production")) {
-      fail("review build has a path that does not resolve to production");
-    }
-    if (preview.isUiPreviewAllowed("develop", true)) fail("review build still allows development preview data");
-    console.log("============================================================");
-    console.log("WECHAT REVIEW BUILD -> PRODUCTION");
-    console.log(`CloudBase: ${targets.PRODUCTION_CLOUDBASE_ENV_ID}`);
-    console.log("UI preview fixtures: DISABLED");
-    console.log("After upload run: npm run miniprogram:restore-development");
-    console.log("============================================================");
-  } else {
-    const develop = environment.resolveCloudEnvironment("develop");
-    const trial = environment.resolveCloudEnvironment("trial");
-    const release = environment.resolveCloudEnvironment("release");
-    if (!develop.valid || develop.envId !== targets.TEST_CLOUDBASE_ENV_ID || develop.environmentName !== "test") fail("development build does not resolve develop to TEST");
-    if ([trial, release].some((item) => !item.valid || item.envId !== targets.PRODUCTION_CLOUDBASE_ENV_ID)) fail("development build does not keep trial/release on production");
-    console.log("MINIPROGRAM DEVELOPMENT BUILD -> develop uses TEST");
-    console.log(`CloudBase: ${targets.TEST_CLOUDBASE_ENV_ID}`);
+  const formal = requestedTarget === "production-release";
+  const args = process.argv.slice(3);
+  if (formal && (args.length !== 1 || args[0] !== `--env-id=${targets.PRODUCTION_CLOUDBASE_ENV_ID}`)) {
+    fail("production-release requires the exact production --env-id");
   }
+  if (!formal && args.length) fail("unexpected build target options");
+
+  for (const version of ["develop", "trial", "release", "unknown"]) {
+    const testRuntime = requestedTarget !== "production-review" && ["develop", "trial"].includes(version);
+    const expected = formal && ["trial", "release"].includes(version) ? targets.PRODUCTION_CLOUDBASE_ENV_ID
+      : testRuntime ? targets.TEST_CLOUDBASE_ENV_ID : "";
+    const resolved = environment.resolveCloudEnvironment(version, undefined, requestedTarget);
+    if (resolved.envId !== expected || resolved.valid !== Boolean(expected)) fail(`unexpected environment for ${version}`);
+  }
+  fs.writeFileSync(TARGET_FILE, content, "utf8");
+  console.log(`Local build target: ${requestedTarget}. No cloud or publishing operation was performed.`);
+  if (formal) console.log("Restore TEST development with npm run miniprogram:restore-development after packaging.");
+  else if (requestedTarget === "production-review") console.log("Cloud access is disabled for this target.");
 } catch (error) {
-  fs.writeFileSync(TARGET_FILE, previousContent, "utf8");
   console.error(`[miniprogram-build-target] ${error.message || error}`);
   process.exitCode = 1;
 }

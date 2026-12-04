@@ -1,0 +1,8 @@
+.state { text-align: center; color: #817a76; padding: 120rpx 0; }
+.member-card { display: flex; align-items: flex-start; padding: 30rpx; }
+.avatar { width: 96rpx; height: 96rpx; border-radius: 50%; margin-right: 24rpx; }
+.info { display: flex; flex-direction: column; gap: 14rpx; color: #625b57; font-size: 25rpx; }
+.name { font-size: 32rpx; font-weight: 600; color: var(--ops-primary); }
+.range{display:flex;align-items:center;gap:14rpx;flex-wrap:wrap;margin:24rpx 0;font-size:24rpx}
+.range text{padding:10rpx}.chosen{color:var(--ops-primary);font-weight:650}.source{margin:16rpx 0;padding:24rpx;overflow-wrap:anywhere}
+.source text{display:block;line-height:1.65;font-size:24rpx}.source .name{font-size:28rpx;color:var(--ops-primary);font-weight:650}

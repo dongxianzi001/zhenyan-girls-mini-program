@@ -20,6 +20,10 @@ async function executeAction(options) {
   if (action === "diagnoseEnvironment") return diagnoseEnvironment(diagnostic);
   assertResolvedEnvironment(diagnostic);
 
+  // Keep the locally deployable entry aligned with the TEST quarantine. The
+  // legacy maintenance actions may overwrite or delete historical records.
+  if (action !== "status") throw environmentError("TEST_MAINTENANCE_DISABLED", "TEST 维护写入暂未开放");
+
   const db = options.getDatabase();
   if (["createSettlementTestReward", "removeSettlementTestReward", "prepareReplacementTestScenario", "createInactiveTraversalTestOrder", "prepareUpgradeTestScenario"].includes(action)) {
     const identity = typeof options.getIdentity === "function" ? await options.getIdentity() : {};

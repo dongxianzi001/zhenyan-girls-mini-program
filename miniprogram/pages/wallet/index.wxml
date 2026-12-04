@@ -1,9 +1,43 @@
 <view class="page wallet-page">
+  <view wx:if="{{showSimulations}}" class="section-card"><view class="section-head"><text>TEST 全国双池模拟（不可提现）</text></view><picker mode="date" fields="month" value="{{nationalMonth}}" bindchange="selectNationalMonth"><view>{{nationalMonth || '选择月份查询'}}</view></picker><view wx:if="{{nationalLoading}}" class="empty-inline">加载中</view><view wx:elif="{{nationalError}}" class="empty-inline">{{nationalError}}<button bindtap="retryNationalMonth">重新加载</button></view><view wx:elif="{{nationalResult.status === 'COMPLETE'}}" class="record-row"><view><text class="row-title">模拟分红 ¥{{nationalResult.totalYuan}}</text><text class="row-time">A 池 ¥{{nationalResult.poolAYuan}} · B 池 ¥{{nationalResult.poolBYuan}}</text></view></view><view wx:elif="{{nationalResult.status === 'NO_ALLOCATION'}}" class="empty-inline">本月没有个人模拟分配</view><view wx:elif="{{nationalResult.status === 'NOT_RECORDED'}}" class="empty-inline">本月模拟结果尚未生成</view></view>
+  <view wx:if="{{showSimulations}}" class="section-card"><view class="section-head"><text>TEST 模拟平级奖（不可提现）</text></view><view wx:if="{{peerError}}" class="empty-inline">{{peerError}}<button bindtap="refreshPeerSimulations">重新加载</button></view><view wx:elif="{{peerSimulations.length}}"><view wx:for="{{peerSimulations}}" wx:key="_id" class="record-row"><view><text class="row-title">模拟平级奖</text><text class="row-time">归属月份 {{item.month}}</text><text class="row-time">{{item.sourceStatusText}}</text></view><text class="record-amount">{{item.amountText}}</text></view><button wx:if="{{peerHasMore}}" loading="{{peerLoading}}" disabled="{{peerLoading}}" bindtap="loadMorePeerSimulations">加载更多模拟记录</button></view><view wx:elif="{{peerLoading}}" class="empty-inline">加载中</view><view wx:else class="empty-inline">暂无模拟记录</view></view>
+  <view wx:if="{{showSimulations}}" class="section-card"><view class="section-head"><text>TEST 模拟周结（不可提现）</text></view><view wx:if="{{simulationError}}" class="empty-inline">{{simulationError}}<button bindtap="refreshSimulations">重新加载</button></view><view wx:elif="{{simulations.length}}"><view wx:for="{{simulations}}" wx:key="_id" class="record-row"><view><text class="row-title">{{item.typeText}}</text><text class="row-time">结算日 {{item.settlementDate}}</text><text class="row-time">{{item.simulationStatusText}}</text></view><text class="record-amount">{{item.amountText}}</text></view><button wx:if="{{simulationHasMore}}" loading="{{simulationLoading}}" disabled="{{simulationLoading}}" bindtap="loadMoreSimulations">加载更多模拟记录</button></view><view wx:elif="{{simulationLoading}}" class="empty-inline">加载中</view><view wx:else class="empty-inline">暂无模拟记录</view></view>
+  <button wx:if="{{formalWallet && !releaseExperience}}" class="history-button" bindtap="toggleHistory">{{showHistory ? '返回提现记录' : '查看历史记录'}}</button>
   <view wx:if="{{loading}}" class="wallet-skeleton"><view></view><view></view></view>
   <view wx:elif="{{error}}" class="wallet-state"><text>{{error}}</text><button bindtap="loadWallet">重新加载</button></view>
   <block wx:else>
-    <view class="wallet-hero"><view><text class="wallet-label">结算记录</text><text class="wallet-note">可申请结算 ¥{{wallet.availableYuan}} · 处理中 ¥{{wallet.frozenYuan}}</text></view><button wx:if="{{rules.canApply}}" class="withdraw-entry" bindtap="openWithdraw">申请结算</button><view wx:else class="withdraw-unavailable">{{rules.eligibilityMessage}}</view></view>
-    <view class="section-card"><view class="section-head"><text>结算申请</text></view><view wx:if="{{withdrawals.length}}"><view wx:for="{{withdrawals}}" wx:key="_id" class="withdraw-row"><view><text class="row-title">¥{{item.amountYuan}}</text><text class="row-time">结算编号 {{item.settlementNo}}</text><text class="row-time">{{item.bankName}} · {{item.bankCardMasked}}</text><text class="row-time">申请时间 {{item.createdAtText}}</text><text wx:if="{{item.completedAtText}}" class="row-time">完成时间 {{item.completedAtText}}</text><text wx:if="{{item.rejectReason}}" class="reject-reason">驳回原因：{{item.rejectReason}}</text></view><view class="row-status"><text class="status status--{{item.status}}">{{item.statusText}}</text><text wx:if="{{item.status === 'PENDING'}}" class="cancel-link" data-id="{{item._id}}" bindtap="cancelWithdraw">取消</text></view></view></view><view wx:else class="empty-inline">暂无结算记录</view></view>
-    <view class="section-card"><view class="section-head"><text>奖励结算流水</text></view><view wx:if="{{records.length}}"><view wx:for="{{records}}" wx:key="_id" class="record-row"><view><text class="row-title">{{item.typeText}}</text><text class="row-time">{{item.createdAtText}}</text></view><text class="record-amount {{item.direction === 'IN' ? 'income' : 'expense'}}">{{item.directionText}}¥{{item.amountYuan}}</text></view></view><view wx:else class="empty-inline">暂无结算流水</view></view>
+    <view wx:if="{{formalWallet && !showHistory}}" class="wallet-overview">
+      <view class="wallet-metrics">
+        <view><text class="wallet-label">可提现余额</text><text class="wallet-amount wallet-amount--primary">{{amounts.availableText}}</text></view>
+        <view><text class="wallet-label">提现中金额</text><text class="wallet-amount">{{amounts.inProgressText}}</text></view>
+      </view>
+    </view>
+    <view class="section-card">
+      <view class="section-head"><text>{{formalWallet && !showHistory ? '提现申请' : '历史提现申请'}}</text></view>
+      <view wx:if="{{withdrawals.length}}">
+        <view wx:for="{{withdrawals}}" wx:key="_id" class="withdraw-row">
+          <view class="row-content"><text class="row-title withdrawal-amount">{{item.amountText}}</text><text wx:if="{{item.settlementNo}}" class="row-time">申请编号 {{item.settlementNo}}</text><text wx:if="{{!releaseExperience && item.bankName}}" class="row-time">{{item.bankName}} · {{item.bankCardMasked}}</text><text wx:if="{{item.createdAtText}}" class="row-time">申请时间 {{item.createdAtText}}</text><text wx:if="{{item.completedAtText}}" class="row-time">完成时间 {{item.completedAtText}}</text><text wx:if="{{item.status === 'PAYMENT_FAILED' && item.auditRemark}}" class="reject-reason">失败原因：{{item.auditRemark}}</text><text wx:if="{{item.rejectReason}}" class="reject-reason">驳回原因：{{item.rejectReason}}</text></view>
+          <view class="row-status"><text class="status status--{{item.status}}">{{item.statusText}}</text></view>
+        </view>
+        <button wx:if="{{hasMoreWithdrawals}}" loading="{{loadingMoreWithdrawals}}" disabled="{{loadingMoreWithdrawals}}" bindtap="loadMoreWithdrawals">加载更多申请</button>
+      </view>
+      <view wx:else class="empty-inline">暂无提现申请</view>
+    </view>
+    <view class="section-card">
+      <view class="section-head"><text>{{formalWallet && !showHistory ? '钱包明细' : '历史钱包明细'}}</text></view>
+      <view wx:if="{{records.length}}">
+        <view wx:for="{{records}}" wx:key="_id" class="record-row">
+          <view class="row-content">
+            <text class="row-title">{{item.typeText}}</text>
+            <text wx:if="{{item.createdAtText}}" class="row-time">{{item.createdAtText}}</text>
+            <text wx:if="{{item.requestNumber}}" class="row-time request-number">申请编号 {{item.requestNumber}}</text>
+          </view>
+          <text class="record-amount {{item.directionText === '+' ? 'income' : item.directionText === '-' ? 'expense' : ''}}">{{item.directionText}}{{item.amountText}}</text>
+        </view>
+        <button wx:if="{{hasMoreRecords}}" loading="{{loadingMoreRecords}}" disabled="{{loadingMoreRecords}}" bindtap="loadMoreRecords">加载更多流水</button>
+      </view>
+      <view wx:else class="empty-inline">暂无钱包明细</view>
+    </view>
+    <view wx:if="{{moreError}}" class="empty-inline">{{moreError}}</view>
   </block>
 </view>

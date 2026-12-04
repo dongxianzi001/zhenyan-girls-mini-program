@@ -1,0 +1,6 @@
+<view class="empty-state">
+  <view class="empty-state__mark empty-state__mark--{{variant}}"><view wx:if="{{variant === 'income'}}" class="empty-state__income-icon"></view><text wx:else>{{icon || '·'}}</text></view>
+  <text class="empty-state__title">{{title}}</text>
+  <text wx:if="{{description}}" class="empty-state__description">{{description}}</text>
+  <button wx:if="{{buttonText}}" class="empty-state__button" bindtap="handleAction">{{buttonText}}</button>
+</view>

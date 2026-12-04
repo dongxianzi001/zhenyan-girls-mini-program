@@ -47,14 +47,18 @@ Page({
     if (tabBar) tabBar.setSelected("/pages/cart/index");
     this.refreshCart();
   },
+  onHide() {
+    this.cartRequestId = (this.cartRequestId || 0) + 1;
+    this.setData({ cartLoading: false });
+  },
   goShopping() {
-    wx.setStorageSync(SELECTED_CATEGORY_KEY, "SINGLE");
+    wx.setStorageSync(SELECTED_CATEGORY_KEY, "PACKAGE");
     wx.switchTab({ url: "/pages/category/index" });
   },
   openProduct(event) { wx.navigateTo({ url: "/pages/product-detail/index?id=" + event.currentTarget.dataset.id }); },
   loadRecommendations() {
     if (this.recommendationPromise) return this.recommendationPromise;
-    this.recommendationPromise = productService.getRecommendedProducts({ productType: "SINGLE", pageSize: 4 })
+    this.recommendationPromise = productService.getRecommendedProducts({ productType: "PACKAGE", pageSize: 4 })
       .then((result) => this.setData({ recommendations: result.list || [] }))
       .catch(() => this.setData({ recommendations: [] }))
       .finally(() => { this.recommendationPromise = null; });
@@ -65,13 +69,17 @@ Page({
     this.setData(Object.assign({ cart, isEmpty: !cart.length }, summary));
   },
   refreshCart() {
+    const requestId = (this.cartRequestId || 0) + 1;
+    this.cartRequestId = requestId;
     const localCart = cartService.getCart();
     if (!localCart.length) {
       this.applyCart([]);
+      this.setData({ cartLoading: false });
       return Promise.resolve();
     }
     this.setData({ cartLoading: true });
     return productService.validateCart(localCart.map((item) => ({ productId: item.productId, quantity: item.quantity }))).then((result) => {
+      if (requestId !== this.cartRequestId) return;
       const statusMap = (result.items || []).reduce((map, item) => { map[item.productId] = item; return map; }, {});
       let selectionChanged = false;
       const cart = localCart.map((item) => {
@@ -95,21 +103,26 @@ Page({
       }
       this.applyCart(cart);
     }).catch(() => {
+      if (requestId !== this.cartRequestId) return;
       this.applyCart(localCart.map((item) => Object.assign({}, item, {
         available: false,
         reasonCode: "NETWORK_ERROR",
         reasonMessage: "商品状态暂时无法确认",
         priceYuan: fenToYuan(item.priceFen)
       })));
-    }).finally(() => this.setData({ cartLoading: false }));
+    }).finally(() => {
+      if (requestId === this.cartRequestId) this.setData({ cartLoading: false });
+    });
   },
   toggleItem(event) {
+    if (this.data.cartLoading || this.data.checkoutLoading) return;
     const item = this.data.cart.find((cartItem) => cartItem.productId === event.currentTarget.dataset.id);
     if (!item || !item.available) return;
     cartService.setItemSelected(item.productId, !item.selected);
     this.refreshCart();
   },
   toggleAll() {
+    if (this.data.cartLoading || this.data.checkoutLoading) return;
     const selected = !this.data.allSelected;
     const validIds = this.data.cart.filter((item) => item.available).map((item) => item.productId);
     const cart = cartService.getCart().map((item) => Object.assign({}, item, { selected: validIds.indexOf(item.productId) >= 0 ? selected : false }));
@@ -117,6 +130,7 @@ Page({
     this.refreshCart();
   },
   changeQuantity(event) {
+    if (this.data.cartLoading || this.data.checkoutLoading) return;
     const productId = event.currentTarget.dataset.id;
     const delta = Number(event.currentTarget.dataset.delta);
     const item = this.data.cart.find((cartItem) => cartItem.productId === productId);
@@ -144,6 +158,7 @@ Page({
     }
   },
   removeItem(event) {
+    if (this.data.cartLoading || this.data.checkoutLoading) return;
     const productId = event.currentTarget.dataset.id;
     wx.showModal({
       title: "删除商品",
@@ -157,7 +172,7 @@ Page({
     });
   },
   checkout() {
-    if (this.data.checkoutLoading) return;
+    if (this.data.checkoutLoading || this.data.cartLoading) return;
     const items = this.data.cart.filter((item) => item.selected && item.available).map((item) => ({ productId: item.productId, quantity: item.quantity }));
     if (!items.length) {
       wx.showToast({ title: "请选择需要结算的商品", icon: "none" });

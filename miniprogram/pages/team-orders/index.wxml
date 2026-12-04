@@ -1,4 +1,5 @@
 <view class="team-orders-page">
+  <view class="definition-note">历史团队订单按原推荐关系展示，仅供查询，不计入当前业绩。</view>
   <view class="period-summary">
     <view><text>今日</text><text>{{summaries.today.orderCount || 0}}单</text><text>{{summaries.today.orderAmountText || '¥0'}}</text><text>有效业绩 {{summaries.today.performanceText || '¥0'}}</text></view>
     <view><text>本月</text><text>{{summaries.month.orderCount || 0}}单</text><text>{{summaries.month.orderAmountText || '¥0'}}</text><text>有效业绩 {{summaries.month.performanceText || '¥0'}}</text></view>

@@ -19,3 +19,7 @@
 .item-summary { color: #817a76; display: block; font-size: 23rpx; margin-top: 10rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .order-foot { border-top: 1rpx solid #eee9e6; margin-top: 18rpx; }
 .load-more { color: #817a76; font-size: 24rpx; padding: 20rpx; text-align: center; }
+.task-card { padding: 20rpx 26rpx; }
+.task-note { color: #817a76; display: block; font-size: 23rpx; line-height: 1.6; margin-top: 10rpx; }
+.task-row { border-top: 1rpx solid #eee9e6; color: #625b57; font-size: 25rpx; padding: 16rpx 0; }
+.task-pages { color: #b16e78; display: flex; font-size: 23rpx; justify-content: space-between; padding-top: 16rpx; }

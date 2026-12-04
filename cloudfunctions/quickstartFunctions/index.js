@@ -1,3 +1,4 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
 const cloud = require("wx-server-sdk");
 cloud.init({
   env: cloud.DYNAMIC_CURRENT_ENV,
@@ -166,6 +167,10 @@ const deleteRecord = async (event) => {
 // const genMpQrcode = require('./genMpQrcode/index');
 // 云函数入口函数
 exports.main = async (event, context) => {
+  if (!isTestRuntime(process.env, context)) return { success: false, code: "TEST_ENVIRONMENT_REQUIRED", message: "仅允许指定测试环境" };
+  if (["getMiniProgramCode", "createCollection", "updateRecord", "insertRecord", "deleteRecord"].includes(event && event.type)) {
+    return { success: false, code: "LEGACY_EXAMPLE_WRITE_DISABLED", message: "旧示例写入入口已停用" };
+  }
   switch (event.type) {
     case "getOpenId":
       return await getOpenId();

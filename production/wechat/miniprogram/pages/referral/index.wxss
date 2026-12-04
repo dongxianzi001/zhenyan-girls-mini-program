@@ -1,0 +1,46 @@
+.referral-page { padding-bottom: 48rpx; background: var(--ops-background); }
+.status-panel { margin: 28rpx; padding: 36rpx 28rpx; border-radius: var(--radius-card); background: #fff; }
+.skeleton-line { height: 34rpx; margin-top: 16rpx; border-radius: 12rpx; background: linear-gradient(90deg,#eee7e4,#faf8f6,#eee7e4); }
+.skeleton-line--short { width: 54%; }
+.referral-head { display: flex; flex-direction: column; padding: 34rpx 30rpx; background: linear-gradient(145deg,#fff,#fcf6f4); }
+.referral-title, .block-title { color: var(--ops-text); font-size: 32rpx; font-weight: 600; }
+.referral-title { margin-top: 5rpx; }
+.invite-code { margin-top: 18rpx; color: var(--ops-primary); font-size: 48rpx; font-weight: 600; letter-spacing: 4rpx; }
+.invite-actions { display: flex; flex-direction: column; gap: 12rpx; margin-top: 22rpx; }
+.invite-secondary { display: grid; grid-template-columns: 1fr 1fr; gap: 12rpx; }
+.copy-button, .share-button, .qr-button { width: 100%; min-width: 0; min-height: 70rpx; margin: 0; padding: 0 16rpx; border-radius: 999rpx; background: var(--ops-primary); color: #fff; font-size: 23rpx; }
+.share-button, .qr-button { background: var(--ops-primary-soft); color: var(--ops-primary-deep); }
+.invite-qr { align-self: center; width: 300rpx; height: 300rpx; margin-top: 28rpx; background: #fff; }
+.referral-note { margin-top: 20rpx; color: var(--ops-text-secondary); font-size: 23rpx; line-height: 1.7; }
+.relation-card { padding: 30rpx; }
+.relation-row { display: flex; align-items: center; margin-top: 22rpx; }
+.avatar { width: 76rpx; height: 76rpx; flex: none; border-radius: 50%; background: var(--ops-primary-soft); }
+.avatar--placeholder { display: flex; align-items: center; justify-content: center; color: var(--ops-primary); font-size: 25rpx; }
+.relation-content { display: flex; min-width: 0; flex: 1; flex-direction: column; margin-left: 18rpx; }
+.relation-content text:first-child { color: var(--ops-text); font-size: 27rpx; font-weight: 600; }
+.relation-content text + text { margin-top: 7rpx; color: var(--ops-text-muted); font-size: 22rpx; }
+.relation-content--pending, .relation-content--empty { margin: 22rpx 0 0; }
+.relation-content--pending text:first-child { color: var(--ops-accent); }
+.manual-invite { display: flex; flex-direction: column; align-items: flex-start; margin-top: 22rpx; }
+.manual-invite-button { min-width: 208rpx; min-height: 72rpx; margin: 0; padding: 0 28rpx; border-radius: 999rpx; background: var(--ops-primary); color: #fff; font-size: 25rpx; }
+.manual-invite text { margin-top: 14rpx; color: var(--ops-text-muted); font-size: 22rpx; line-height: 1.5; }
+.direct-card { display: flex; align-items: center; justify-content: space-between; min-height: 132rpx; padding: 26rpx 30rpx; }
+.direct-card > view:first-child { display: flex; flex-direction: column; }
+.direct-description { margin-top: 5rpx; color: var(--ops-text-muted); font-size: 21rpx; }
+.direct-count { display: flex; align-items: baseline; color: var(--ops-primary); }
+.direct-count text:first-child { font-size: 38rpx; font-weight: 700; }
+.direct-count text:nth-child(2) { margin-left: 5rpx; font-size: 21rpx; }
+.direct-arrow { margin-left: 16rpx; color: var(--ops-text-muted); font-size: 34rpx; }
+
+@media (max-width: 390px) {
+  .referral-head { padding-right: 26rpx; padding-left: 26rpx; }
+  .share-button, .qr-button { padding-right: 10rpx; padding-left: 10rpx; }
+}
+
+.upper-invite .referral-note { display: block; margin-top: 12rpx; }
+.upper-invite-input { box-sizing: border-box; width: 100%; height: 84rpx; margin: 20rpx 0 14rpx; padding: 0 22rpx; border: 1rpx solid var(--ops-border); border-radius: 14rpx; background: var(--ops-background); font-size: 28rpx; }
+.upper-invite-button { display: flex; align-items: center; justify-content: center; width: 100%; margin-top: 14rpx; }
+.verified-invite { margin-top: 20rpx; padding: 22rpx; border-radius: 14rpx; background: var(--ops-primary-soft); color: var(--ops-text-secondary); font-size: 24rpx; }
+.verified-invite > text { display: block; margin-bottom: 8rpx; overflow-wrap: anywhere; }
+.verified-invite .verified-name { color: var(--ops-text); font-weight: 600; }
+.invite-error { display: block; color: var(--ops-primary-deep); font-size: 23rpx; line-height: 1.5; }

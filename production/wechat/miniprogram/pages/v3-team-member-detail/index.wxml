@@ -1,0 +1,25 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="state">正在读取</view>
+  <empty-state wx:elif="{{error}}" title="数据加载失败" description="{{error}}" button-text="重新加载" bind:action="retry"/>
+  <block wx:else>
+    <view wx:if="{{member}}" class="card member-card"><image wx:if="{{member.avatarUrl}}" class="avatar" src="{{member.avatarUrl}}" mode="aspectFill"/>
+      <view class="info"><text class="name">{{member.nickname}}</text><text>{{member.identityText}} · {{member.relation}} {{member.number}}</text>
+        <text>生效时间 {{member.date}}</text><text wx:if="{{!legacy}}">直属 {{member.directCount}} 人<text wx:if="{{!ledgerOffline}}"> · 为我累计入账 {{member.posted}}</text></text>
+        <text wx:if="{{!legacy && !ledgerOffline}}">累计贡献 L {{member.lContribution}}</text>
+        <text wx:if="{{weekAmount}}">{{week}} 结算周贡献 W {{weekAmount}}</text><text wx:if="{{monthAmount}}">{{month}} 贡献 M {{monthAmount}}</text></view></view>
+    <view wx:if="{{!legacy && ledgerOffline}}" class="state">{{testLedgerNote}}</view>
+    <block wx:elif="{{!legacy}}">
+      <view wx:if="{{view !== 'history'}}" class="range"><text>来源周期</text><text wx:for="{{ranges}}" wx:key="value" data-value="{{item.value}}" bindtap="changeRange" class="{{range === item.value ? 'chosen' : ''}}">{{item.label}}</text></view>
+      <text wx:if="{{range === 'week' && view !== 'history'}}" class="period-note">全国双池按入账周筛选</text>
+      <view wx:for="{{rows}}" wx:key="key" class="card source">
+        <block wx:if="{{view === 'history'}}"><text class="name">{{item.amount}}</text><text>{{item.week}} 结算周 · 已封账</text></block>
+        <block wx:else><text class="name">{{item.name}} · {{item.posted ? '已入账' : '待结算'}}</text>
+          <text>{{item.source}} {{item.member}}</text><text>{{item.period}}</text><text wx:if="{{item.type === 'PEER'}}" bindtap="copyReference" data-value="{{item.sourceTeamRunId}}">源头 TEAM 已入账 {{item.sourceBase}} · {{item.sourceDate}} · 复制源结算编号</text>
+          <text>计提 {{item.accrued}} · 正式入账 {{item.amount}}</text>
+          <text wx:if="{{item.type === 'NATIONAL'}}">A 池 {{item.poolA}} · B 池 {{item.poolB}}</text>
+          <text wx:if="{{item.runRef}}" class="ref" bindtap="copyReference" data-value="{{item.runId}}">结算单 {{item.runRef}} · 复制编号</text><text wx:if="{{item.entryRef}}" class="ref" bindtap="copyReference" data-value="{{item.entryId}}">钱包流水 {{item.entryRef}} · 复制编号</text><text wx:if="{{item.paidDate}}">入账时间 {{item.paidDate}}</text></block>
+      </view><view wx:if="{{unavailable}}" class="state" bindtap="retry">来源记录待核对，点击刷新</view><view wx:elif="{{!rows.length}}" class="state">{{view === 'history' ? '暂无有业绩的已封账周' : '该范围内暂无可追溯的奖励来源'}}</view>
+      <view wx:if="{{moreError || hasMore}}" bindtap="more" class="state">{{moreError || '加载更多'}}</view>
+    </block>
+  </block>
+</view>

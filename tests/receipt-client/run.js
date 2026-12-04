@@ -32,7 +32,7 @@ function loadOrderService(options = {}) {
   try { return require(ORDER_SERVICE); } finally { Module.prototype.require = originalRequire; }
 }
 
-function loadPage(file, orderService, modalResult) {
+function loadPage(file, orderService, modalResult, environment, referralService) {
   delete require.cache[require.resolve(file)];
   let definition;
   const previousPage = global.Page;
@@ -40,11 +40,14 @@ function loadPage(file, orderService, modalResult) {
   global.wx = {
     showModal({ success }) { success(modalResult || { confirm: true, cancel: false }); },
     showToast() {},
-    navigateTo() {}
+    navigateTo() {},
+    setNavigationBarTitle() {}
   };
   const originalRequire = Module.prototype.require;
   Module.prototype.require = function patchedRequire(request) {
     if (request === "../../services/order") return orderService;
+    if (request === "../../services/referral" && referralService) return referralService;
+    if (request === "../../config/environment" && environment) return { resolveCurrentEnvironment: () => environment };
     return originalRequire.apply(this, arguments);
   };
   try { require(file); } finally {
@@ -61,10 +64,66 @@ function pageInstance(definition, data) {
   });
 }
 
-test("1 SHIPPED order exposes the confirm receipt button", () => {
+test("formal history navigation requests the separate read-only order list", async () => {
+  const calls = [];
+  const mocks = { getMyOrders: async (input) => { calls.push(input); return { list: [], page: 1, hasMore: false, historyOnly: input.historyOnly }; } };
+  const definition = loadPage(ORDER_LIST, mocks, null, { valid: true, environmentName: "production" });
+  const normal = pageInstance(definition);
+  const history = pageInstance(definition);
+  await normal.onLoad({});
+  await history.onLoad({ history: "1", status: "REFUND" });
+  assert.strictEqual(normal.data.historyAvailable, true);
+  assert.strictEqual(normal.data.historyOnly, false);
+  assert.strictEqual(history.data.historyOnly, true);
+  assert.deepStrictEqual(calls, [{ status: "", page: 1, pageSize: 10 }, { status: "REFUND", page: 1, pageSize: 10, historyOnly: true }]);
+  const template = fs.readFileSync(path.join(ROOT, "miniprogram/pages/order-list/index.wxml"), "utf8");
+  assert.match(template, /wx:if="{{!historyOnly}}" class="order-actions"/);
+});
+
+test("1 ordinary order lists expose receipt only for shipped V3 orders", () => {
   const service = loadOrderService();
-  assert.strictEqual(service.toViewOrder(resultOrder("SHIPPED")).canConfirmReceipt, true);
-  assert.match(fs.readFileSync(path.join(ROOT, "miniprogram/pages/order-list/index.wxml"), "utf8"), /canConfirmReceipt[\s\S]*(?:bindtap|catchtap)="confirmReceipt"/);
+  assert.strictEqual(service.toViewOrder(Object.assign(resultOrder("SHIPPED"), { economicDomain: "V3" })).canConfirmReceipt, true);
+  for (const economicDomain of ["V2", undefined]) {
+    assert.strictEqual(service.toViewOrder(Object.assign(resultOrder("SHIPPED"), { economicDomain })).canConfirmReceipt, false);
+  }
+  assert.match(service.toViewOrder(Object.assign(resultOrder("SHIPPED"), { economicDomain: "V3" })).statusNote, /发货满7天后自动确认/);
+  assert.strictEqual(service.toViewOrder(Object.assign(resultOrder("SHIPPED"), { economicDomain: "V2" })).statusNote, "商品已发出");
+  for (const page of ["order-list", "order-detail"]) {
+    const template = fs.readFileSync(path.join(ROOT, `miniprogram/pages/${page}/index.wxml`), "utf8");
+    assert.match(template, /wx:if="\{\{(?:item|order)\.canConfirmReceipt\}\}"[^>]*(?:bindtap|catchtap)="confirmReceipt"/);
+  }
+  assert.strictEqual(service.toViewOrder(Object.assign(resultOrder("PENDING_PAYMENT"), { economicDomain: "V3" })).canPay, true);
+});
+
+test("allowlisted shipped legacy receipt is exposed in detail only", async () => {
+  const order = { ...resultOrder("SHIPPED"), economicDomain: "V2", legacyReceiptAvailable: true };
+  const service = loadOrderService({ callFunction: async () => ({ result: { success: true, data: { order } } }) });
+  assert.strictEqual(service.toViewOrder(order).canConfirmReceipt, false);
+  assert.strictEqual((await service.getOrderDetail(order._id)).order.canConfirmReceipt, true);
+  order.status = "RECEIVED";
+  assert.strictEqual((await service.getOrderDetail(order._id)).order.canConfirmReceipt, false);
+});
+
+test("historical refund details remain readable without enabling a refund action", () => {
+  const service = loadOrderService();
+  const order = service.toViewOrder(Object.assign(resultOrder("REFUNDED"), {
+    economicDomain: "V2", refundRequest: { amountFen: 45000, reason: "历史申请" }
+  }));
+  assert.strictEqual(order.refundAmountYuan, "450.00");
+  assert.strictEqual(order.refundRequest.reason, "历史申请");
+  assert.strictEqual(order.canRequestRefund, false);
+  assert.strictEqual(service.toViewOrder(Object.assign(resultOrder(), { refundRequest: {} })).refundAmountYuan, "");
+  const completedWithoutApplication = service.toViewOrder(Object.assign(resultOrder("REFUNDED"), {
+    refundedAt: "2026-08-30T02:00:00.000Z"
+  }));
+  assert.ok(completedWithoutApplication.refundedAtText);
+  const app = JSON.parse(fs.readFileSync(path.join(ROOT, "miniprogram/app.json"), "utf8"));
+  assert.ok(!app.pages.includes("pages/refund-apply/index"));
+  const template = fs.readFileSync(path.join(ROOT, "miniprogram/pages/order-detail/index.wxml"), "utf8");
+  assert.match(template, /order\.refundRequest \|\| order\.refundedAtText/);
+  assert.match(template, /历史退款记录/);
+  assert.match(template, /order\.refundRequest\.reason/);
+  assert.doesNotMatch(template, /bindtap="requestRefund"/);
 });
 
 test("2 list button handler calls the order service", async () => {
@@ -94,7 +153,7 @@ test("5 client and server use the same confirmReceipt action", async () => {
   const service = loadOrderService({ callFunction(payload) { action = payload.data.action; return Promise.resolve({ result: { success: true, data: { order: resultOrder() } } }); } });
   await service.confirmReceipt("ORDER_1");
   assert.strictEqual(action, "confirmReceipt");
-  assert.match(fs.readFileSync(path.join(ROOT, "cloudfunctions/orderApi/index.js"), "utf8"), /case "confirmReceipt":\s*\n\s*data = await confirmReceipt\(params\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, "cloudfunctions/orderApi/index.js"), "utf8"), /case "confirmReceipt":\s*\n\s*data = await confirmReceipt\(params, context, formal\)/);
 });
 
 test("6 cancelling the modal never calls the service", async () => {
@@ -103,6 +162,35 @@ test("6 cancelling the modal never calls the service", async () => {
   page.confirmReceipt({ currentTarget: { dataset: { id: "ORDER_1" } } });
   await tick();
   assert.strictEqual(called, 0);
+});
+
+test("an eligible buyer can open the invite form before receipt without blocking order actions", async () => {
+  const order = { ...resultOrder("SHIPPED"), economicDomain: "V3", canConfirmReceipt: true };
+  const definition = loadPage(ORDER_DETAIL, { getOrderDetail: async () => ({ order }) }, null, null, {
+    getMyReferralInfo: async () => ({ canAcceptInvite: true, candidate: null })
+  });
+  const page = pageInstance(definition);
+  page.orderId = order._id;
+  await page.loadOrder();
+  await tick();
+  assert.strictEqual(page.data.showInviteBeforeReceipt, true);
+  let entered;
+  global.wx.navigateTo = ({ url }) => { entered = url; };
+  page.openInviteBeforeReceipt();
+  assert.strictEqual(entered, "/pages/referral/index?mode=enter");
+  for (const getMyReferralInfo of [
+    async () => ({ canAcceptInvite: true, candidate: { nickname: "Inviter" } }),
+    async () => ({ canAcceptInvite: false }),
+    () => { throw new Error("Referral unavailable"); }
+  ]) {
+    const variant = pageInstance(loadPage(ORDER_DETAIL, { getOrderDetail: async () => ({ order }) }, null, null, { getMyReferralInfo }));
+    variant.orderId = order._id;
+    await variant.loadOrder();
+    await tick();
+    assert.strictEqual(variant.data.state, "success");
+    assert.strictEqual(variant.data.showInviteBeforeReceipt, false);
+    assert.strictEqual(variant.data.order.canConfirmReceipt, true);
+  }
 });
 
 test("7 confirming the modal always calls the service with its id", async () => {
@@ -152,14 +240,15 @@ test("12 existing order list query still uses listMyOrders", async () => {
 
 test("13 successful receipt keeps the SHIPPED to RECEIVED server transition", () => {
   const source = fs.readFileSync(path.join(ROOT, "cloudfunctions/orderApi/index.js"), "utf8");
-  assert.match(source, /ORDER_STATUS\.SHIPPED,\s*\n\s*ORDER_STATUS\.RECEIVED/);
+  assert.match(source, /\[ORDER_STATUS\.SHIPPED, ORDER_STATUS\.RECEIVED\]/);
+  assert.match(source, /actor: \{ type: "MEMBER", id: openid \}/);
 });
 
 test("14 successful receipt initializes the reward processing state machine", () => {
-  const source = fs.readFileSync(path.join(ROOT, "cloudfunctions/orderApi/index.js"), "utf8");
-  assert.match(source, /const rewardProcessing = normalizeRewardProcessing\(current\.rewardProcessing, \{\s*\n\s*status: "PENDING"/);
-  assert.match(source, /rewardProcessing: db\.command\.set\(rewardProcessing\)/);
-  assert.match(source, /processOrderRewards\(\{ db, orderId: order\._id, performanceAlreadyRecorded: true \}\)/);
+  const source = fs.readFileSync(path.join(ROOT, "cloudfunctions/shared/v3-auto-receipt.js"), "utf8");
+  assert.match(source, /formal \? \["LIFETIME", "DIRECT_RECRUIT"\] : \["LIFETIME", "DIRECT_RECRUIT", "DIRECT_SIMULATION", "NATIONAL_SIMULATION"\]/);
+  assert.match(source, /\.\.\.requiredKinds, formal \? "MARKET_FORMAL" : "MARKET_SIMULATION"/);
+  assert.match(source, /status: "PENDING"/);
 });
 
 test("15 develop diagnostics expose only stage code and a bounded message", async () => {

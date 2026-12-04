@@ -1,3 +1,7 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
+const { isFormalOrderRuntime } = require("./_shared/v3-formal-order-runtime");
+const { createHash } = require("crypto");
+const { runTransactionWithRetry } = require("./_shared/transaction-retry");
 const cloud = require("wx-server-sdk");
 const { resolveWechatOpenId } = require("./_shared/wechat-identity");
 
@@ -62,8 +66,8 @@ function normalizeAddress(address) {
   return data;
 }
 
-async function getOwnedAddress(openid, addressId) {
-  const result = await db.collection(ADDRESSES)
+async function getOwnedAddress(openid, addressId, reader = db) {
+  const result = await reader.collection(ADDRESSES)
     .where({ _id: addressId })
     .limit(1)
     .get();
@@ -78,18 +82,41 @@ async function getOwnedAddress(openid, addressId) {
 }
 
 async function listAddresses(openid) {
-  const result = await db.collection(ADDRESSES)
-    .where({ openid })
-    .orderBy("isDefault", "desc")
-    .orderBy("createdAt", "desc")
-    .get();
-  return { list: result.data };
+  const list = [];
+  const pageSize = 100;
+  for (;;) {
+    const result = await db.collection(ADDRESSES).where({ openid })
+      .orderBy("isDefault", "desc").orderBy("createdAt", "desc").orderBy("_id", "asc")
+      .skip(list.length).limit(pageSize).get();
+    if (!Array.isArray(result.data)) throw new Error("地址查询结果无效");
+    list.push(...result.data);
+    if (result.data.length < pageSize) return { list };
+  }
 }
 
 async function createAddress(openid, params) {
   const address = normalizeAddress(params.address);
   const requestedDefault = params.address && params.address.isDefault === true;
-  const transactionResult = await db.runTransaction(async (transaction) => {
+  const requestId = params.clientRequestId;
+  if (requestId !== undefined && (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{8,80}$/.test(requestId))) {
+    throw createBusinessError("INVALID_REQUEST", "地址请求标识无效");
+  }
+  const addressId = requestId === undefined ? "" : `ADDR:${createHash("sha256").update(JSON.stringify([openid, requestId])).digest("hex")}`;
+  const fingerprint = addressId ? createHash("sha256").update(JSON.stringify([address, requestedDefault])).digest("hex") : "";
+  const findExisting = async (collection) => {
+    const result = await collection.where({ _id: addressId }).limit(1).get();
+    const existing = result.data[0];
+    if (!existing) return null;
+    if (existing.openid !== openid || existing.createFingerprint !== fingerprint) {
+      throw createBusinessError("ADDRESS_REQUEST_CONFLICT", "本次请求与已保存地址不一致，请先到地址列表核对");
+    }
+    return { address: existing };
+  };
+  const execute = async () => runTransactionWithRetry(db, async (transaction) => {
+    if (addressId) {
+      const existing = await findExisting(transaction.collection(ADDRESSES));
+      if (existing) return existing;
+    }
     const existingResult = await transaction.collection(ADDRESSES).where({ openid }).limit(1).get();
     const isDefault = requestedDefault || !existingResult.data.length;
     if (isDefault) {
@@ -103,38 +130,41 @@ async function createAddress(openid, params) {
       createdAt: db.serverDate(),
       updatedAt: db.serverDate()
     });
+    if (addressId) Object.assign(data, { _id: addressId, createFingerprint: fingerprint });
     const result = await transaction.collection(ADDRESSES).add({ data });
     return { address: Object.assign({ _id: result._id }, data) };
-  });
+  }, { step: "address-create" });
+  let transactionResult;
+  try { transactionResult = await execute(); }
+  catch (error) {
+    if (!addressId || !/duplicate|E11000/i.test(String(error && (error.message || error.errMsg) || ""))) throw error;
+    const existing = await findExisting(db.collection(ADDRESSES));
+    if (!existing) throw error;
+    return existing;
+  }
   return transactionResult.result || transactionResult;
 }
 
 async function updateAddress(openid, params) {
   const addressId = getAddressId(params.addressId);
-  const existing = await getOwnedAddress(openid, addressId);
   const rawUpdate = params.address && typeof params.address === "object" ? params.address : {};
-  const merged = normalizeAddress(Object.assign({}, existing, rawUpdate));
-  const isDefault = Object.prototype.hasOwnProperty.call(rawUpdate, "isDefault")
-    ? rawUpdate.isDefault === true
-    : existing.isDefault === true;
-
-  if (isDefault) {
-    const transactionResult = await db.runTransaction(async (transaction) => {
+  const transactionResult = await runTransactionWithRetry(db, async (transaction) => {
+    const existing = await getOwnedAddress(openid, addressId, transaction);
+    const merged = normalizeAddress(Object.assign({}, existing, rawUpdate));
+    const isDefault = Object.prototype.hasOwnProperty.call(rawUpdate, "isDefault")
+      ? rawUpdate.isDefault === true
+      : existing.isDefault === true;
+    if (isDefault) {
       await transaction.collection(ADDRESSES).where({ openid }).update({
         data: { isDefault: false, updatedAt: db.serverDate() }
       });
-      await transaction.collection(ADDRESSES).doc(addressId).update({
-        data: Object.assign({}, merged, { isDefault: true, updatedAt: db.serverDate() })
-      });
-      return { addressId };
+    }
+    await transaction.collection(ADDRESSES).doc(addressId).update({
+      data: Object.assign({}, merged, { isDefault, updatedAt: db.serverDate() })
     });
-    return transactionResult.result || transactionResult;
-  }
-
-  await db.collection(ADDRESSES).doc(addressId).update({
-    data: Object.assign({}, merged, { isDefault: false, updatedAt: db.serverDate() })
-  });
-  return { addressId };
+    return { addressId };
+  }, { step: "address-update" });
+  return transactionResult.result || transactionResult;
 }
 
 async function removeAddress(openid, params) {
@@ -146,8 +176,8 @@ async function removeAddress(openid, params) {
 
 async function setDefault(openid, params) {
   const addressId = getAddressId(params.addressId);
-  await getOwnedAddress(openid, addressId);
-  const transactionResult = await db.runTransaction(async (transaction) => {
+  const transactionResult = await runTransactionWithRetry(db, async (transaction) => {
+    await getOwnedAddress(openid, addressId, transaction);
     await transaction.collection(ADDRESSES).where({ openid }).update({
       data: { isDefault: false, updatedAt: db.serverDate() }
     });
@@ -155,11 +185,14 @@ async function setDefault(openid, params) {
       data: { isDefault: true, updatedAt: db.serverDate() }
     });
     return { addressId };
-  });
+  }, { step: "address-set-default" });
   return transactionResult.result || transactionResult;
 }
 
-exports.main = async (event = {}) => {
+exports.main = async (event = {}, context = {}) => {
+  const test = isTestRuntime(process.env, context);
+  const formal = isFormalOrderRuntime(process.env, context);
+  if (!test && !formal) return failure("TEST_ENVIRONMENT_REQUIRED", "当前环境未启用地址服务");
   try {
     const params = getParams(event);
     const openid = getOpenid();

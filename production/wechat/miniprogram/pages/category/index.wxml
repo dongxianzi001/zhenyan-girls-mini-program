@@ -1,0 +1,16 @@
+<view class="store-page">
+  <view class="store-head"><text class="store-kicker">ZHENYAN STORE</text><text class="store-title">品牌商城</text><text class="store-subtitle">浏览品牌合作方案与精选产品</text></view>
+  <view class="search"><view class="search-icon"></view><input value="{{keyword}}" placeholder="搜索商品或方案名称" confirm-type="search" bindinput="onKeywordInput" bindconfirm="submitSearch" /><text class="search-button" bindtap="submitSearch">搜索</text></view>
+  <scroll-view class="categories" scroll-x enable-flex><view class="category-chip {{selectedId === item._id ? 'category-chip--active' : ''}}" wx:for="{{categories}}" wx:key="_id" data-id="{{item._id}}" bindtap="selectCategory">{{item.name}}</view></scroll-view>
+  <view class="sort-bar"><text class="{{sortBy === 'comprehensive' ? 'active' : ''}}" data-sort="comprehensive" bindtap="selectSort">综合</text><text class="{{sortBy === 'sales' ? 'active' : ''}}" data-sort="sales" bindtap="selectSort">销量</text><text class="{{sortBy === 'price' ? 'active' : ''}}" data-sort="price" bindtap="selectSort">价格 {{sortBy === 'price' ? (priceOrder === 'asc' ? '↑' : '↓') : ''}}</text></view>
+  <view wx:if="{{initialLoading}}" class="store-skeleton"><view></view><view></view><view></view></view>
+  <view wx:elif="{{errorMessage && !products.length}}" class="store-state"><empty-state icon="!" title="商品加载失败" description="请检查网络后重新加载" button-text="重新加载" bind:action="refreshStore" /></view>
+  <view wx:elif="{{products.length}}" class="product-grid">
+    <view wx:for="{{products}}" wx:key="_id" class="product-card" data-id="{{item._id}}" bindtap="openProduct">
+      <image wx:if="{{item.coverImageUrl}}" class="product-cover" src="{{item.coverImageUrl}}" mode="aspectFit" />
+      <view class="product-info"><text class="product-type">{{item.isPackage ? '方案' : '产品'}}</text><text class="product-name">{{item.name}}</text><text class="product-subtitle">{{item.isPackage ? item.packageSummary : (item.subtitle || '臻颜少女精选产品')}}</text><view class="product-bottom"><view><text class="product-price">¥{{item.priceDisplay}}</text><text class="product-sales">已售 {{item.salesCount}}{{item.salesUnit}}</text></view><text class="product-detail-label">{{item.isPackage ? '查看方案' : '查看商品'}} ›</text></view></view>
+    </view>
+    <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : '加载更多'}}</view>
+  </view>
+  <view wx:else class="store-state"><empty-state title="暂无可售商品" description="请稍后再来看看" /></view>
+</view>

@@ -1,3 +1,4 @@
+const environmentConfig = require("../config/environment");
 function environmentError(code) {
   const error = new Error(code || "CLOUDBASE_ENVIRONMENT_NOT_READY");
   error.code = code || "CLOUDBASE_ENVIRONMENT_NOT_READY";
@@ -31,8 +32,9 @@ function initCloudOnce(environment) {
   if (initializationStarted) return cloudReadyPromise;
   initializationStarted = true;
 
-  if (!environment || environment.valid !== true || !environment.envId) {
-    rejectCloudReady(environmentError(environment && environment.errorCode));
+  const actual = environmentConfig.resolveCurrentEnvironment();
+  if (!environment || !actual.valid || environment.valid !== true || environment.envId !== actual.envId) {
+    rejectCloudReady(environmentError(actual.errorCode || environment?.errorCode));
     return cloudReadyPromise;
   }
   if (!wx.cloud || typeof wx.cloud.init !== "function") {
@@ -41,9 +43,9 @@ function initCloudOnce(environment) {
   }
 
   try {
-    wx.cloud.init({ env: environment.envId, traceUser: true });
-    readyEnvironment = environment;
-    resolveCloudReady(environment);
+    wx.cloud.init({ env: actual.envId, traceUser: true });
+    readyEnvironment = actual;
+    resolveCloudReady(actual);
   } catch (error) {
     rejectCloudReady(error);
   }
@@ -55,16 +57,41 @@ function getCloudReadyPromise() {
 }
 
 function assertCloudReady() {
-  if (!readyEnvironment) throw environmentError();
+  const actual = environmentConfig.resolveCurrentEnvironment();
+  if (!readyEnvironment || !actual.valid || readyEnvironment.envId !== actual.envId) {
+    throw environmentError(actual.errorCode || "CLOUDBASE_ENVIRONMENT_MISMATCH");
+  }
   return readyEnvironment;
 }
 
+function assertCloudOptions(options) {
+  const environment = assertCloudReady();
+  const config = options && options.config;
+  if (config && Object.prototype.hasOwnProperty.call(config, "env")
+    && config.env !== environment.envId) {
+    throw environmentError(environment.environmentName === "test" ? "TEST_ONLY_RUNTIME_REQUIRED" : "CLOUDBASE_ENVIRONMENT_MISMATCH");
+  }
+}
+
 function callFunction(options) {
-  return getCloudReadyPromise().then(() => wx.cloud.callFunction(options));
+  return getCloudReadyPromise().then((environment) => {
+    assertCloudOptions(options);
+    if (environment.environmentName !== "production") return wx.cloud.callFunction(options);
+    return wx.cloud.callFunction({ ...options, data: { ...options.data, zhenyanClientVersion: 3 } });
+  });
 }
 
 function uploadFile(options) {
-  return getCloudReadyPromise().then(() => wx.cloud.uploadFile(options));
+  return getCloudReadyPromise().then(() => { assertCloudOptions(options); return wx.cloud.uploadFile(options); });
+}
+
+function getTempFileURL(fileList) {
+  return getCloudReadyPromise().then((environment) => {
+    assertCloudReady();
+    const prefix = `cloud://${environment.envId}.`;
+    if (fileList.some((id) => !id.startsWith(prefix))) throw environmentError("CLOUDBASE_ENVIRONMENT_MISMATCH");
+    return wx.cloud.getTempFileURL({ fileList });
+  });
 }
 
 module.exports = {
@@ -73,5 +100,6 @@ module.exports = {
   assertCloudReady,
   callFunction,
   uploadFile,
+  getTempFileURL,
   getCloudEnvironment
 };

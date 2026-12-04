@@ -96,6 +96,7 @@ async function ensurePendingTestLedger({ db, userId, amountFen, scenarioKey }) {
 
 async function createSettlementTestReward({ db, envId, confirmation, userId: rawUserId, amountFen: rawAmountFen, scenarioKey: rawScenarioKey }) {
   assertTestEnvironment(envId);
+  throw environmentError("SETTLEMENT_TEST_REWARD_DISABLED", "旧结算测试入口已停用，请使用 V3 模拟奖励");
   if (confirmation !== CREATE_SETTLEMENT_REWARD_CONFIRMATION) {
     throw environmentError("SETTLEMENT_TEST_REWARD_CONFIRMATION_REQUIRED", "Exact settlement TEST reward confirmation is required");
   }
@@ -116,6 +117,7 @@ async function createSettlementTestReward({ db, envId, confirmation, userId: raw
 
 async function removeSettlementTestReward({ db, envId, confirmation, userId: rawUserId, scenarioKey: rawScenarioKey }) {
   assertTestEnvironment(envId);
+  throw environmentError("SETTLEMENT_TEST_REWARD_DISABLED", "历史测试奖励仅保留查询，不能删除");
   if (confirmation !== REMOVE_SETTLEMENT_REWARD_CONFIRMATION) {
     throw environmentError("REMOVE_SETTLEMENT_TEST_REWARD_CONFIRMATION_REQUIRED", "Exact settlement TEST reward removal confirmation is required");
   }

@@ -6,8 +6,12 @@ import PageHeader from "../components/PageHeader.vue";
 import { listProducts } from "../services/product";
 import { getHomeConfig, saveHomeConfig, uploadHomeHero } from "../services/home-config";
 import { resolveCloudFileUrl } from "../utils/cloud-file";
+import { adminEnvironment } from "../config/environment";
 
+const formal = adminEnvironment.environmentName === "production";
 const loading = ref(true);
+const loaded = ref(false);
+const configurationRevision = ref(null);
 const saving = ref(false);
 const heroUploading = ref(false);
 const heroPreview = ref("");
@@ -49,22 +53,31 @@ async function decoratePackages(products) {
   return Promise.all((products || []).map(async (product) => ({ ...product, previewImage: product.coverImage ? await resolveCloudFileUrl(product.coverImage).catch(() => "") : "" })));
 }
 function applyConfig(config) {
+  if (formal) {
+    if (config?.formalHome !== true || !Number.isSafeInteger(config.revision) || config.revision < 0) {
+      throw new Error("正式首页维护服务尚未就绪");
+    }
+    configurationRevision.value = config.revision;
+  }
   const source = clone(config || {});
   form.enabled = source.enabled !== false;
   Object.assign(form.hero, source.hero || {});
   Object.assign(form.brand, source.brand || {});
   form.quickEntries = source.quickEntries || [];
   form.featuredPackages = (source.featuredPackages || []).slice().sort((left, right) => Number(left.sort || 0) - Number(right.sort || 0));
+  if (formal) form.featuredPackages = form.featuredPackages.filter((item) => packageOptions.value.some((product) => product._id === item.productId));
   form.brandServices = source.brandServices || [];
   selectedPackageIds.value = form.featuredPackages.map((item) => item.productId);
 }
 async function load() {
   loading.value = true;
+  loaded.value = false;
   try {
     const [config, products] = await Promise.all([getHomeConfig(), listProducts({ page: 1, pageSize: 100, productType: "PACKAGE", enabled: true })]);
     packageOptions.value = await decoratePackages(products.list || []);
     applyConfig(config);
     heroPreview.value = form.hero.image ? await resolveCloudFileUrl(form.hero.image).catch(() => "") : "";
+    loaded.value = true;
   } catch (error) {
     console.error("[home-config] load failed", error);
     ElMessage.error("首页运营内容加载失败，请稍后重试");
@@ -88,6 +101,7 @@ function getUploadErrorMessage(error) {
   return "图片上传失败。请检查图片格式、大小或网络后重新上传。";
 }
 async function uploadHero(option) {
+  if (formal && !loaded.value) return option.onError(new Error("请先加载正式首页配置"));
   heroUploading.value = true; uploadError.value = "";
   try {
     const file = option.file.raw || option.file;
@@ -117,6 +131,7 @@ function finishDrag() { dragSource = null; }
 function addBrandService() { if (form.brandServices.length < 6) form.brandServices.push({ title: "", icon: "" }); }
 function removeBrandService(index) { form.brandServices.splice(index, 1); }
 async function save() {
+  if (saving.value || (formal && (!loaded.value || heroUploading.value))) return;
   const config = {
     enabled: form.enabled,
     hero: { bannerType: form.hero.bannerType === "template" ? "template" : "image", image: form.hero.image || "", title: String(form.hero.title || "").trim(), subtitle: String(form.hero.subtitle || "").trim(), buttonText: String(form.hero.buttonText || "").trim() },
@@ -126,8 +141,8 @@ async function save() {
     brandServices: form.brandServices.map((item) => ({ title: String(item.title || "").trim(), icon: item.icon || "" })).filter((item) => item.title)
   };
   saving.value = true;
-  try { applyConfig(await saveHomeConfig(config)); ElMessage.success("首页配置保存成功"); }
-  catch (error) { console.error("[home-config] save failed", { code: error && error.code, message: error && error.message, config }); ElMessage.error(error && error.message || "首页配置保存失败，请稍后重试"); }
+  try { applyConfig(await saveHomeConfig(config, formal ? configurationRevision.value : undefined)); ElMessage.success("首页配置保存成功"); }
+  catch (error) { console.error("[home-config] save failed", { code: error && error.code }); ElMessage.error(error && error.message || "首页配置保存失败，请稍后重试"); }
   finally { saving.value = false; }
 }
 onMounted(load);
@@ -135,8 +150,9 @@ onMounted(load);
 
 <template>
   <section class="page-shell home-operation-page" v-loading="loading">
-    <PageHeader title="首页运营" description="管理小程序首页展示内容。"><template #actions><el-button type="primary" size="large" :loading="saving" @click="save">保存首页配置</el-button></template></PageHeader>
-    <div class="operation-layout">
+    <PageHeader title="首页运营" description="管理小程序首页展示内容。"><template #actions><el-button type="primary" size="large" :loading="saving" :disabled="formal && (!loaded || heroUploading)" @click="save">保存首页配置</el-button></template></PageHeader>
+    <el-alert v-if="formal && !loading && !loaded" title="正式首页配置加载失败" type="error" show-icon :closable="false"><el-button link @click="load">重试</el-button></el-alert>
+    <div v-if="!formal || loaded" class="operation-layout">
       <main class="operation-main">
         <section class="operation-section hero-section"><div class="section-heading"><div><span class="section-kicker">HOME HERO</span><h2>首页首屏</h2><p>上传具有品牌氛围的主视觉图片，首屏将优先展示此内容。</p></div><el-switch v-model="form.enabled" active-text="启用首页" inactive-text="暂不展示" /></div><div class="hero-editor"><div class="hero-upload-box"><img v-if="heroPreview" :src="heroPreview" alt="首页主视觉图预览" /><div v-else class="hero-upload-placeholder"><el-icon><Picture /></el-icon><strong>首页主视觉图</strong><span>上传后显示在小程序首屏</span></div></div><div class="hero-form"><el-form label-position="top" class="editor-form"><el-form-item label="展示模式"><el-radio-group v-model="form.hero.bannerType"><el-radio-button value="image">纯图片</el-radio-button><el-radio-button value="template">模板叠加</el-radio-button></el-radio-group><p class="field-hint">纯图片不会覆盖海报文字；模板叠加才显示标题、文案和按钮。</p></el-form-item></el-form><el-upload :show-file-list="false" :http-request="uploadHero" accept="image/jpeg,image/png"><el-button type="primary" :loading="heroUploading">{{ uploadError ? "重新上传" : "上传图片" }}</el-button></el-upload><el-button v-if="heroPreview" link type="danger" @click="clearHero">移除当前图片</el-button><p class="field-hint">建议尺寸：750 × 1000 px</p><p class="field-hint">支持 JPG / PNG，大小限制 5MB 以内</p><el-alert v-if="uploadError" :title="uploadError" type="error" :closable="false" show-icon /><el-form v-if="form.hero.bannerType === 'template'" label-position="top" class="editor-form"><el-form-item label="主标题"><el-input v-model="form.hero.title" maxlength="40" show-word-limit /></el-form-item><el-form-item label="副标题"><el-input v-model="form.hero.subtitle" maxlength="80" show-word-limit /></el-form-item><el-form-item label="按钮文字"><el-input v-model="form.hero.buttonText" maxlength="20" show-word-limit /></el-form-item></el-form></div></div></section>
         <section class="operation-section"><div class="section-heading"><div><span class="section-kicker">BRAND</span><h2>品牌介绍</h2><p>用简洁的品牌语言补充首页首屏。</p></div></div><div class="brand-fields"><el-form-item label="品牌口号"><el-input v-model="form.brand.slogan" maxlength="40" show-word-limit /></el-form-item><el-form-item label="品牌简介"><el-input v-model="form.brand.description" maxlength="80" show-word-limit /></el-form-item></div></section>

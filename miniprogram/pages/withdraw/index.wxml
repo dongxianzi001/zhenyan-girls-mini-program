@@ -1,25 +1,49 @@
 <view class="page withdraw-page">
   <view wx:if="{{loading}}" class="withdraw-skeleton"><view></view><view></view></view>
+  <view wx:elif="{{loadError}}" class="disabled-note"><text>{{loadError}}</text><button bindtap="loadWallet">重新加载</button></view>
   <block wx:else>
     <view class="balance-card">
-      <text>当前可申请结算</text>
+      <text>可提现余额</text>
       <text class="balance-value">¥{{wallet.availableYuan}}</text>
-      <text wx:if="{{rules.canApply}}">当前额度已达到申请条件</text>
-      <text wx:else>{{rules.eligibilityMessage}}</text>
+      <text wx:if="{{!rules.canApply}}">{{rules.eligibilityMessage}}</text>
     </view>
-    <view class="settlement-rules"><text class="rules-title">奖励结算规则</text><view class="rule-row"><text>当前可申请额度</text><text>¥{{wallet.availableYuan}}</text></view><view class="rule-row"><text>最低单次金额</text><text>¥{{minimumYuan}}</text></view><view class="rule-row"><text>单次最高金额</text><text>{{rules.maximumRuleText}}</text></view><view class="rule-row"><text>每日申请次数</text><text>不限</text></view><view class="rule-row"><text>申请时间</text><text>全天 24 小时</text></view><view class="rule-row"><text>审核时间</text><text>一般 1–2 个工作日</text></view><view class="rule-row"><text>到账时间</text><text>外部打款完成后预计 0–2 个工作日，具体以收款银行实际处理时间为准</text></view><view class="rule-row"><text>手续费</text><text>平台不收取结算手续费</text></view><view class="rule-row"><text>打款方式</text><text>审核通过后，通过本人银行账户进行外部打款</text></view><view class="rule-note-line">提交后申请金额进入处理中，同一额度不可重复申请；申请驳回后冻结金额自动释放并重新计入可申请额度。</view></view>
-    <view wx:if="{{!rules.canApply}}" class="disabled-note">{{rules.eligibilityMessage}}<text wx:if="{{rules.zeroBalance && rules.enabled}}">最低单次结算金额 ¥{{minimumYuan}}。奖励结算入账且达到最低金额后即可申请。</text><text wx:elif="{{rules.belowMinimum && rules.enabled}}">当前可申请结算 ¥{{wallet.availableYuan}}，还差 ¥{{rules.shortfallYuan}} 达到最低金额。</text></view>
-    <view wx:else class="form-card">
+    <view class="settlement-rules">
+      <text class="rules-title">申请说明</text>
+      <view class="rule-row"><text>单笔最低金额</text><text>¥{{minimumYuan}}</text></view>
+      <view class="rule-note-line">奖励结算入账后方可申请。申请后 3 个工作日内完成审核及人工打款。</view>
+    </view>
+    <view wx:if="{{recoveryNotice}}" class="disabled-note">{{recoveryNotice}}</view>
+    <view wx:if="{{formalMode || rules.canApply}}" class="form-card">
       <view class="field"><text>申请金额（元）</text><input type="digit" value="{{amountYuan}}" placeholder="请输入申请金额" bindinput="inputAmount" /></view>
-      <view class="form-section-title">本人银行收款信息</view>
+    </view>
+    <view wx:if="{{formalMode}}" class="form-card">
+      <view class="form-section-title">收款银行卡</view>
+      <text wx:if="{{bankError}}" class="submit-note" bindtap="loadBankCards">{{bankError}}，点击重试</text>
+      <picker wx:if="{{bankCards.length}}" range="{{bankLabels}}" value="{{selectedCardIndex}}" disabled="{{bankBusy || editingBank}}" bindchange="selectBankCard">
+        <view class="field">{{bankLabels[selectedCardIndex]}} ›</view>
+      </picker>
+      <text wx:elif="{{!bankBusy && !bankError}}" class="submit-note">暂无已保存的银行卡</text>
+      <view wx:if="{{bankReady && !editingBank}}" class="bank-actions">
+        <button disabled="{{bankBusy}}" size="mini" bindtap="addBankCard">新增</button>
+        <button wx:if="{{bankCards.length}}" disabled="{{bankBusy}}" size="mini" bindtap="editBankCard">修改</button>
+        <button wx:if="{{bankCards.length}}" disabled="{{bankBusy}}" size="mini" bindtap="removeBankCard">移除</button>
+      </view>
+      <block wx:if="{{editingBank}}">
+      <view wx:if="{{editingCard}}" class="submit-note">请重新填写收款资料以更改银行卡。</view>
       <view class="field"><text>收款人姓名</text><input value="{{payeeName}}" maxlength="50" placeholder="请输入本人姓名" bindinput="inputPayeeName" /></view>
       <view class="field"><text>开户银行</text><input value="{{bankName}}" maxlength="80" placeholder="例如：中国工商银行" bindinput="inputBankName" /></view>
       <view class="field"><text>银行卡号</text><input type="number" value="{{bankCardNo}}" maxlength="24" placeholder="请输入本人银行卡号" bindinput="inputBankCardNo" /></view>
       <view class="field"><text>联系电话</text><input type="number" value="{{phone}}" maxlength="11" placeholder="请输入手机号" bindinput="inputPhone" /></view>
       <view class="field"><text>开户支行（选填）</text><input value="{{bankBranch}}" maxlength="100" placeholder="请输入开户支行" bindinput="inputBankBranch" /></view>
-      <view class="field"><text>备注（选填）</text><textarea value="{{applicationRemark}}" maxlength="200" placeholder="可补充结算说明" bindinput="inputRemark" /></view>
-      <text class="submit-note">提交后由平台人工审核，并通过外部银行渠道完成打款，请留意结算状态。</text>
-      <button class="submit-button" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submit">提交结算申请</button>
+      <view class="bank-actions"><button disabled="{{bankBusy}}" size="mini" bindtap="closeBankEditor">取消</button><button loading="{{bankBusy}}" disabled="{{bankBusy}}" size="mini" bindtap="saveBankCard">保存</button></view>
+      </block>
+    </view>
+    <view wx:if="{{formalMode || rules.canApply}}" class="form-card">
+      <block wx:if="{{rules.canApply}}">
+        <view class="field"><text>备注（选填）</text><textarea value="{{applicationRemark}}" maxlength="200" placeholder="可补充结算说明" bindinput="inputRemark" /></view>
+        <text class="submit-note">提交后由平台人工审核，并通过外部银行渠道完成打款，请留意提现状态。</text>
+      </block>
+      <button class="submit-button" loading="{{submitting}}" disabled="{{submitting || submitted || bankBusy || editingBank}}" bindtap="submit">提交提现申请</button>
     </view>
   </block>
 </view>

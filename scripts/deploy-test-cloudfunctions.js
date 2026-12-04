@@ -20,7 +20,6 @@ const FORBIDDEN_FUNCTION_NAMES = Object.freeze([
 ]);
 
 const PRECHECKS = Object.freeze([
-  ["run", "sync:cloud-shared"],
   ["run", "check:cloud-shared"],
   ["test"]
 ]);

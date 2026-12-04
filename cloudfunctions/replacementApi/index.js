@@ -1,3 +1,4 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
 const cloud = require("wx-server-sdk");
 const { resolveWechatOpenId, assertWechatUserIdentity } = require("./_shared/wechat-identity");
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -100,13 +101,14 @@ async function listMyReplacementRequests(params) {
   return { list: listResult.data, page: current, pageSize, total: countResult.total };
 }
 
-exports.main = async (event = {}) => {
+exports.main = async (event = {}, context = {}) => {
+  if (!isTestRuntime(process.env, context)) return { success: false, code: "TEST_ENVIRONMENT_REQUIRED", message: "仅允许指定测试环境" };
   try {
     const params = input(event);
     let data;
     if (params.action === "getEligibleOriginalMembers") data = await getEligibleOriginalMembers();
     else if (params.action === "lookupReplacementUser") data = await lookupReplacementUser(params);
-    else if (params.action === "submitReplacementRequest") data = await submitReplacementRequest(params);
+    else if (params.action === "submitReplacementRequest") return failure("REPLACEMENT_POLICY_UNDECIDED", "人员顶替暂未开放");
     else if (params.action === "listMyReplacementRequests") data = await listMyReplacementRequests(params);
     else return failure("INVALID_REQUEST", "不支持的请求类型");
     return success(data);

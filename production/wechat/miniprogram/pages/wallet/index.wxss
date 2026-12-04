@@ -1,0 +1,31 @@
+.wallet-page { padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); }
+.wallet-skeleton view { height: 180rpx; margin-bottom: 28rpx; border-radius: var(--radius-lg); background: var(--ops-primary-soft); }
+.wallet-skeleton view:last-child { height: 180rpx; }
+.wallet-state { display: flex; align-items: center; flex-direction: column; gap: 24rpx; padding-top: 200rpx; color: var(--ops-text-secondary); }
+.wallet-state button { display: flex; align-items: center; justify-content: center; min-height: 68rpx; padding: 0 30rpx; border-radius: var(--radius-pill); background: var(--ops-primary); color: #fff; font-size: 24rpx; }
+.wallet-overview { padding: 24rpx 28rpx; border-radius: var(--radius-card); background: #fff; box-shadow: var(--ops-shadow); }
+.wallet-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22rpx; }
+.wallet-metrics > view + view { padding-left: 22rpx; border-left: 1rpx solid var(--ops-border); }
+.wallet-label, .wallet-note { display: block; color: var(--ops-text-secondary); font-size: 23rpx; }
+.wallet-note { margin-top: 16rpx; }
+.wallet-amount { display: block; margin-top: 6rpx; color: var(--ops-text); font-size: 34rpx; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.wallet-amount--primary { color: var(--ops-primary-deep); }
+.history-button { margin: 0 0 20rpx auto; padding: 8rpx 0 8rpx 18rpx; color: var(--ops-primary-deep); font-size: 24rpx; }
+.section-card { margin-top: var(--space-section); padding: 0 24rpx; border-radius: var(--radius-card); background: #fff; box-shadow: var(--ops-shadow); }
+.section-head { padding: 26rpx 0 14rpx; font-size: 30rpx; font-weight: 600; }
+.withdraw-row, .record-row { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 22rpx 0; border-top: 1rpx solid var(--ops-border); }
+.row-content { min-width: 0; overflow-wrap: anywhere; }
+.row-title { display: block; color: var(--ops-text); font-size: 28rpx; }
+.row-time { display: block; margin-top: 5rpx; color: var(--ops-text-muted); font-size: 22rpx; }
+.reject-reason { display: block; max-width: 430rpx; margin-top: 8rpx; color: #a85658; font-size: 22rpx; line-height: 1.45; }
+.row-status { display: flex; align-items: center; flex: none; }
+.status { padding: 5rpx 13rpx; border-radius: var(--radius-pill); background: #f6f3f0; color: var(--ops-text-secondary); font-size: 22rpx; white-space: nowrap; }
+.status--PENDING, .status--UNDER_REVIEW, .status--PAYING { background: var(--ops-primary-soft); color: var(--ops-primary-deep); }
+.status--APPROVED, .status--PAID { background: #eaf2ee; color: var(--ops-success); }
+.status--PAID, .income { color: var(--ops-success); }
+.status--PAYMENT_FAILED, .status--REJECTED, .expense { color: #9b4b47; }
+.cancel-link { color: var(--ops-primary); font-size: 24rpx; }
+.record-amount { flex: none; max-width: 46%; font-size: 27rpx; font-weight: 600; overflow-wrap: anywhere; text-align: right; }
+.withdrawal-amount { font-size: 33rpx; font-weight: 650; }
+.request-number { color: var(--ops-text-secondary); }
+.empty-inline { padding: 40rpx 0 48rpx; text-align: center; color: var(--ops-text-muted); font-size: 25rpx; }

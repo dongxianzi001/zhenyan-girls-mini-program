@@ -1,3 +1,5 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
+const { inFormalEnvironment, isFormalOrder } = require("./_shared/v3-formal-order-runtime");
 const cloud = require("wx-server-sdk");
 const adminIdentity = require("./adminIdentity");
 
@@ -42,6 +44,7 @@ function normalizeOptionalUserId(value) {
 
 function escapeRegExp(value) { return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 function maskPhone(phone) { const value = String(phone || ""); return value.length >= 7 ? value.slice(0, 3) + "****" + value.slice(-4) : ""; }
+function maskFormalPhone(phone) { return /^\d{11}$/.test(String(phone || "")) ? maskPhone(phone) : ""; }
 function maskIdentity(value) { const text = String(value || ""); return text.length > 10 ? text.slice(0, 5) + "******" + text.slice(-4) : ""; }
 function getTime(value) { const date = value instanceof Date ? value : new Date(value); const time = date.getTime(); return Number.isNaN(time) ? 0 : time; }
 function chunk(values, size) { const chunks = []; for (let index = 0; index < values.length; index += size) chunks.push(values.slice(index, index + size)); return chunks; }
@@ -123,7 +126,13 @@ function logAdminAction(identity, action, targetId) {
   console.log("[admin-user-action]", JSON.stringify({ action, operatorType, targetId: maskIdentity(targetId), timestamp: new Date().toISOString() }));
 }
 
-async function listUsers(params, context) {
+function visibleOrders(orders, formal) {
+  if (!formal) return orders;
+  return orders.filter((order) => isFormalOrder(order) || (order.economicDomain !== "V3" && order.isTestData !== true
+    && !["FORMAL", "TEST_SIMULATION"].includes(order.fundDomain)));
+}
+
+async function listUsers(params, context, formal) {
   await assertAdmin(context);
   const page = normalizePage(params.page, 1);
   const pageSize = Math.min(normalizePage(params.pageSize, 20), MAX_PAGE_SIZE);
@@ -146,11 +155,11 @@ async function listUsers(params, context) {
   const openids = users.map((user) => user.openid).filter(Boolean);
   const [orders, addresses] = await Promise.all([
     fetchByOpenids(ORDERS, openids),
-    fetchByOpenids(ADDRESSES, openids)
+    formal ? [] : fetchByOpenids(ADDRESSES, openids)
   ]);
   const ordersByOpenid = {};
   const addressCountByOpenid = {};
-  orders.forEach((order) => { (ordersByOpenid[order.openid] || (ordersByOpenid[order.openid] = [])).push(order); });
+  visibleOrders(orders, formal).forEach((order) => { (ordersByOpenid[order.openid] || (ordersByOpenid[order.openid] = [])).push(order); });
   addresses.forEach((address) => { addressCountByOpenid[address.openid] = (addressCountByOpenid[address.openid] || 0) + 1; });
   const list = users.map((user) => {
     const orderSummary = summarizeOrders(ordersByOpenid[user.openid] || []);
@@ -158,7 +167,7 @@ async function listUsers(params, context) {
       _id: user._id,
       nickname: user.nickname || "",
       avatarUrl: user.avatarUrl || "",
-      maskedPhone: maskPhone(user.phone),
+      maskedPhone: formal ? maskFormalPhone(user.phone) : maskPhone(user.phone),
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
       addressCount: addressCountByOpenid[user.openid] || 0,
@@ -167,7 +176,7 @@ async function listUsers(params, context) {
       adminRemark: user.adminRemark || ""
     };
   });
-  return { list, page, pageSize, total: countResult.total, hasMore: page * pageSize < countResult.total };
+  return { list, page, pageSize, total: countResult.total, hasMore: page * pageSize < countResult.total, ...(formal ? { formalUsers: true } : {}) };
 }
 
 function toAddressItem(address) {
@@ -196,13 +205,14 @@ function toRecentOrder(order) {
   };
 }
 
-async function getUserDetail(params, context) {
+async function getUserDetail(params, context, formal) {
   await assertAdmin(context);
   const user = await findUser(normalizeUserId(params.userId));
-  const [orders, addresses] = await Promise.all([
+  const [rawOrders, addresses] = await Promise.all([
     fetchByOpenids(ORDERS, [user.openid], { field: "createdAt", direction: "desc" }),
-    fetchByOpenids(ADDRESSES, [user.openid])
+    formal ? [] : fetchByOpenids(ADDRESSES, [user.openid])
   ]);
+  const orders = visibleOrders(rawOrders, formal);
   orders.sort((left, right) => getTime(right.createdAt) - getTime(left.createdAt));
   addresses.sort((left, right) => Number(right.isDefault) - Number(left.isDefault));
   return {
@@ -210,7 +220,7 @@ async function getUserDetail(params, context) {
       _id: user._id,
       nickname: user.nickname || "",
       avatarUrl: user.avatarUrl || "",
-      phone: user.phone || "",
+      phone: formal ? maskFormalPhone(user.phone) : user.phone || "",
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
       adminRemark: user.adminRemark || ""
@@ -219,7 +229,8 @@ async function getUserDetail(params, context) {
     recentOrders: orders.slice(0, 5).map(toRecentOrder),
     addresses: addresses.map(toAddressItem),
     referral: await getReferralInfo(user),
-    systemInfo: { maskedOpenid: maskIdentity(user.openid) }
+    systemInfo: { maskedOpenid: maskIdentity(user.openid) },
+    ...(formal ? { formalUsers: true } : {})
   };
 }
 
@@ -235,13 +246,18 @@ async function updateAdminRemark(params, context) {
 }
 
 exports.main = async (event = {}, context = {}) => {
+  const test = isTestRuntime(process.env, context);
+  const formal = process.env.V3_FORMAL_ADMIN_RELEASE === "enabled" && inFormalEnvironment(process.env, context);
+  if (!test && !formal) return failure("TEST_ENVIRONMENT_REQUIRED", "当前环境未启用用户管理服务");
   try {
     const params = getParams(event);
     let data;
     switch (params.action) {
-      case "listUsers": data = await listUsers(params, context); break;
-      case "getUserDetail": data = await getUserDetail(params, context); break;
-      case "updateAdminRemark": data = await updateAdminRemark(params, context); break;
+      case "listUsers": data = await listUsers(params, context, formal); break;
+      case "getUserDetail": data = await getUserDetail(params, context, formal); break;
+      case "updateAdminRemark":
+        if (formal) return failure("MEMBER_READ_ONLY", "正式用户管理仅提供查询");
+        data = await updateAdminRemark(params, context); break;
       default: return failure("INVALID_REQUEST", "不支持的请求类型");
     }
     return success(data);

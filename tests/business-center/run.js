@@ -60,7 +60,7 @@ test("12 refunded order amount is excluded", () => {
   assert.equal(summarizeTeamOrders(rows, {}, new Date("2026-08-28T02:00:00Z")).today.orderAmountFen, 0);
 });
 test("13 MEMBER permanent growth uses nine qualified direct members", () => { const growth = getPermanentGrowth({ identityLevel: "MEMBER", cumulativeUpgradeQualifiedDirectMemberCount: 8, cumulativeUpgradeDirectValidOrderCount: 17 }, DEFAULT_AGENT_QUALIFICATION_RULES); assert.equal(growth.metrics[0].key, "QUALIFIED_DIRECT_MEMBER"); assert.equal(growth.metrics[0].value, 8); assert.equal(growth.metrics[0].target, 9); assert.equal(growth.directEligibleOrderCount, 17); });
-test("13a upgrade screens distinguish member count from order count", () => { const growth = source("miniprogram/pages/growth-center/index.js"); const team = source("miniprogram/pages/team/index.wxml"); const admin = source("admin-web/src/views/AgentDetailPage.vue"); assert.match(growth, /有效直属人数/); assert.match(team, /直属有效订单笔数/); assert.match(admin, /不等同于有效直属人数/); });
+test("13a V3 growth distinguishes bound members from qualified buyers", () => { const growth = source("miniprogram/pages/growth-center/index.wxml"); const logic = source("miniprogram/pages/growth-center/index.js"); assert.match(growth, /已绑定直属会员/); assert.match(growth, /已处理合格直属购买人/); assert.match(logic, /processedQualifiedDirectCount/); });
 test("14 MEMBER permanent growth keeps 100k performance rule", () => assert.equal(getPermanentGrowth({ identityLevel: "MEMBER" }, DEFAULT_AGENT_QUALIFICATION_RULES).metrics[1].target, 10000000));
 test("15 DISTRICT permanent growth keeps 1m rule", () => assert.equal(getPermanentGrowth({ identityLevel: "DISTRICT" }, DEFAULT_AGENT_QUALIFICATION_RULES).metrics[0].target, 100000000));
 test("16 CITY permanent growth keeps 3 direct CITY rule", () => assert.equal(getPermanentGrowth({ identityLevel: "CITY" }, DEFAULT_AGENT_QUALIFICATION_RULES).metrics[0].target, 3));
@@ -69,7 +69,7 @@ test("18 refund states have natural Chinese status", () => { assert.equal(getOrd
 test("19 dashboard determines user from shared trusted login context", () => { const code = source("cloudfunctions/businessApi/index.js"); assert.match(code, /resolveWechatOpenId\(cloud, business\)/); assert.match(code, /assertWechatUserIdentity/); assert.doesNotMatch(code, /params\.userId/); });
 test("20 team data is collected server-side with pagination cap", () => { const code = source("cloudfunctions/businessApi/index.js"); assert.match(code, /collectDescendants/); assert.match(code, /MAX_PAGE_SIZE/); assert.match(code, /MAX_TEAM_MEMBERS/); });
 test("21 frontend does not calculate V2.1 cash rewards", () => { const code = source("miniprogram/pages/mine/index.js") + source("miniprogram/pages/rewards/index.js"); assert.doesNotMatch(code, /0\.2|0\.3|0\.5|CITY_UMBRELLA.*20/); });
-test("22 empty referrer and empty team have explicit UI", () => { const code = source("miniprogram/pages/mine/index.wxml"); assert.match(code, /暂无推荐人/); assert.match(code, /还没有伙伴加入你的团队/); });
+test("22 V3 referral and team use explicit entry and unavailable state", () => { const code = source("miniprogram/pages/mine/index.wxml"); assert.match(code, /查看推荐人和绑定状态/); assert.match(code, /data-url="\/pages\/referral\/index"/); assert.match(code, /团队数据暂不可用/); assert.match(code, /已绑定直属成员/); });
 test("23 INACTIVE member remains visible as history", () => { const code = source("miniprogram/pages/team-members/index.wxml"); assert.match(code, /已退出/); assert.match(code, /is-inactive/); });
 test("24 dashboard has safe missing-wallet defaults", () => { const code = source("cloudfunctions/businessApi/index.js"); assert.match(code, /availableBalanceFen: asNumber\(wallet && wallet\.availableBalanceFen\)/); });
 test("25 business center exposes only read actions", () => { const code = source("cloudfunctions/businessApi/index.js"); assert.match(code, /getMyDashboard/); assert.match(code, /listMyTeamOrders/); assert.doesNotMatch(code, /updateReward|setIdentityLevel|bindReferrer/); });
@@ -82,9 +82,9 @@ test("28 operation center amounts use readable formatting", () => {
   assert.equal(fenToCompactCurrency(30000000), "30万元");
   assert.equal(fenToCompactCurrency(100000000), "100万元");
 });
-test("29 MEMBER growth clearly presents alternative promotion conditions", () => {
+test("29 V3 growth requires both promotion conditions", () => {
   const code = source("miniprogram/pages/growth-center/index.wxml");
-  assert.match(code, /以下任一条件达成即可晋级/); assert.match(code, />或</);
+  assert.match(code, /两项条件须同时满足/); assert.doesNotMatch(code, /以下任一条件达成即可晋级/);
 });
 test("30 referral page does not expose development invitation controls", () => {
   const code = source("miniprogram/pages/referral/index.wxml") + source("miniprogram/pages/referral/index.js");
@@ -92,8 +92,9 @@ test("30 referral page does not expose development invitation controls", () => {
 });
 test("31 withdrawal entry follows real withdraw rule state", () => {
   const rewards = source("miniprogram/pages/rewards/index.wxml"); const wallet = source("miniprogram/pages/wallet/index.wxml");
-  assert.match(rewards, /wx:if="{{summary\.canApply}}"/); assert.match(rewards, /当前暂无可申请结算奖励/); assert.match(rewards, /结算申请暂未开放/);
-  assert.match(wallet, /wx:if="{{rules\.canApply}}"/); assert.match(wallet, /withdraw-unavailable/); assert.match(wallet, /eligibilityMessage/);
+  assert.match(rewards, /wx:if="{{summary\.canApply}}"/); assert.match(rewards, /当前暂无可申请结算奖励/); assert.match(rewards, /奖励结算暂未开放/); assert.match(rewards, /历史奖励仅供查询，模拟奖励不可提现/);
+  assert.match(wallet, /奖励结算暂未开放/); assert.match(wallet, /withdraw-unavailable/); assert.match(wallet, /eligibilityMessage/);
+  assert.match(wallet, /wx:if="{{formalWallet && !showHistory}}" class="wallet-hero"[^\n]*<button wx:if="{{rules.canApply}}"[^>]*bindtap="openWithdraw"/);
   assert.doesNotMatch(rewards + wallet, /disabled="{{!(?:summary\.withdrawEnabled|rules\.enabled)}}"/);
 });
 test("32 user-facing operation pages hide implementation terminology", () => {
@@ -190,9 +191,9 @@ test("51 member and team order cards remove meaningless decimal zeros", () => {
   const view = source("miniprogram/pages/team-members/index.wxml") + source("miniprogram/pages/team-orders/index.wxml");
   assert.doesNotMatch(view, /\.00|personalPerformanceYuan|teamPerformanceYuan/);
 });
-test("52 only active direct preview members expose contact", () => {
+test("52 preview direct members do not expose full contact", () => {
   const direct = buildMembers().filter((item) => item.depth === 1 && item.participantStatus === "ACTIVE");
-  assert.ok(direct.length); direct.forEach((item) => { assert.equal(item.canCopyPhone, true); assert.ok(item.contactPhone); });
+  assert.ok(direct.length); direct.forEach((item) => { assert.equal(item.canCopyPhone, false); assert.equal(item.contactPhone, ""); });
 });
 test("53 second and deeper members remain masked without contact data", () => {
   const rows = buildMembers().filter((item) => item.depth >= 2);

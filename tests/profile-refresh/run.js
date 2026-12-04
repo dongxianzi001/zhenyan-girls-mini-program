@@ -1,0 +1,54 @@
+const assert = require('assert');
+const Module = require('module');
+let page, uploadResolve, calls = 0, lastProfile, navigateTimer;
+global.Page = (value) => { page = value; };
+global.wx = { showLoading() {}, hideLoading() {}, showToast() {}, navigateBack(options) { options.fail(); } };
+global.setTimeout = (callback) => { navigateTimer = callback; };
+const user = { getProfile: async () => ({ user: { nickname: 'old', phone: 'old-number' } }), updateProfile: async (value) => { calls++; lastProfile = value; } };
+const cloud = { uploadFile: () => new Promise((resolve) => { uploadResolve = resolve; }) };
+const original = Module.prototype.require;
+try {
+  Module.prototype.require = function(name) {
+    if (name === '../../services/user') return user;
+    if (name === '../../utils/cloud') return cloud;
+    if (name === '../../utils/timeout') return { withTimeout: (request) => request };
+    return original.apply(this, arguments);
+  };
+  require('../../miniprogram/pages/profile/index.js');
+} finally { Module.prototype.require = original; }
+page.setData = function(patch) { for (const [key, value] of Object.entries(patch)) { if (key.startsWith('form.')) this.data.form[key.slice(5)] = value; else this.data[key] = value; } };
+(async () => {
+  await page.loadProfile();
+  page.chooseAvatar({ detail: { avatarUrl: 'temporary-file' } });
+  assert.strictEqual(page.data.uploadingAvatar, true);
+  page.save();
+  assert.strictEqual(calls, 0);
+  uploadResolve({ fileID: 'cloud://avatar' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(page.data.form.avatarUrl, 'cloud://avatar');
+  assert.strictEqual(page.data.uploadingAvatar, false);
+  page.save();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(calls, 1);
+  assert.strictEqual(page.data.saving, true);
+  page.save();
+  assert.strictEqual(calls, 1);
+  navigateTimer();
+  assert.strictEqual(page.data.saving, false);
+  assert.strictEqual(Object.prototype.hasOwnProperty.call(lastProfile, 'phone'), false);
+  page.onPhoneInput({ detail: { value: '123' } });
+  page.save(); assert.strictEqual(calls, 1);
+  page.onPhoneInput({ detail: { value: '13900000000' } });
+  page.save(); await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(lastProfile.phone, '13900000000');
+  navigateTimer();
+  user.updateProfile = async () => { throw new Error('offline'); };
+  await page.save();
+  assert.strictEqual(page.data.saving, false);
+  assert.strictEqual(page.bindWechatPhone, undefined);
+  user.updateProfile = async (value) => { calls++; lastProfile = value; };
+  page.onPhoneInput({ detail: { value: '' } });
+  await page.save();
+  assert.strictEqual(lastProfile.phone, '');
+  console.log('Profile avatar upload and save test passed');
+})().catch((error) => { console.error(error); process.exitCode = 1; });

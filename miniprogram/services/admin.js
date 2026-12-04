@@ -13,6 +13,7 @@ function callAdminApi(action, data) {
     if (!result.success) {
       const error = new Error(result.message || "订单管理服务暂不可用");
       error.code = result.code || "INTERNAL_ERROR";
+      error.adminBusinessError = true;
       throw error;
     }
     return result.data;
@@ -34,7 +35,9 @@ function toAdminDetail(data) {
   const order = toViewOrder(data.order);
   return Object.assign({}, data, {
     order: Object.assign({}, order, {
-      canShip: order.status === ORDER_STATUS.PAID
+      canShip: order.economicDomain === "V3" && order.status === ORDER_STATUS.PAID,
+      declarationAmountYuan: Number.isSafeInteger(order.paymentDeclaration && order.paymentDeclaration.amountFen)
+        ? fenToYuan(order.paymentDeclaration.amountFen) : "--"
     })
   });
 }
@@ -59,9 +62,29 @@ function shipOrder(data) {
   }));
 }
 
+function confirmPayment(orderId, paymentReviewVersion) {
+  return callAdminApi("confirmPayment", { orderId, paymentReviewVersion });
+}
+
+function rejectPaymentDeclaration(orderId, reason, paymentReviewVersion) {
+  return callAdminApi("rejectPaymentDeclaration", { orderId, reason, paymentReviewVersion });
+}
+
+function processV3DueReceipt(orderId) {
+  return callAdminApi("processV3DueReceipt", { orderId });
+}
+
+function listPendingV3Tasks(options) {
+  return callAdminApi("listPendingV3Tasks", options);
+}
+
 module.exports = {
   getAdminStatus,
   getOrders,
   getOrderDetail,
-  shipOrder
+  shipOrder,
+  confirmPayment,
+  rejectPaymentDeclaration,
+  processV3DueReceipt,
+  listPendingV3Tasks
 };

@@ -112,6 +112,9 @@ async function writeOrderRewardState(transaction, db, order, rewardProcessing, u
 }
 
 async function recordRewardsIfEligible({ db, order }) {
+  const error = new Error("旧奖励规则已停用，V3奖励尚未启用");
+  error.code = "LEGACY_REWARD_DISABLED";
+  throw error;
   if (!order || order.status !== "RECEIVED") throw new Error("ORDER_NOT_RECEIVED");
   if (order.rewardRuleVersion === null) {
     return { eligible: false, created: [], existing: [], reason: "REWARD_RULE_VERSION_MISSING" };

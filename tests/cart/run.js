@@ -50,6 +50,27 @@ test("cart supports multiple products, selection and selected-only removal", () 
   assert.equal(badge, "");
 });
 
+test("order completion preserves cart entries changed since submission", () => {
+  cart.clearCart();
+  cart.addItem(single("A", 2), 2);
+  cart.addItem(single("B", 1), 1);
+  const snapshot = cart.getCart();
+  cart.addItem(single("A", 1), 1);
+  cart.addItem(single("C", 1), 1);
+  cart.removeUnchangedItems(snapshot, [{ productId: "A", quantity: 2 }, { productId: "B", quantity: 1 }]);
+  assert.deepStrictEqual(cart.getCart().map((item) => [item.productId, item.quantity]), [["A", 3], ["C", 1]]);
+  assert.equal(badge, "4");
+});
+
+test("order completion preserves removed and re-added cart entry", () => {
+  cart.clearCart();
+  cart.saveCart([Object.assign(single("A", 2), { addedAt: 10 })]);
+  const snapshot = cart.getCart();
+  cart.saveCart([Object.assign(single("A", 2), { addedAt: 20 })]);
+  cart.removeUnchangedItems(snapshot, [{ productId: "A", quantity: 2 }]);
+  assert.equal(cart.getCart().length, 1);
+});
+
 test("package is rejected from cart", () => {
   assert.throws(() => cart.addItem({ productId: "P", priceFen: 999900, productType: "PACKAGE" }, 1), (error) => error.code === "PACKAGE_CART_NOT_ALLOWED");
 });
@@ -89,6 +110,24 @@ test("detail adds only ordinary products and validates merged quantity", () => {
   assert.match(view, /wx:if="\{\{!product\.isPackage\}\}" class="secondary"/);
 });
 
+test("product detail opens the cart as a tab page", () => {
+  let detailPage;
+  let target;
+  const previousPage = global.Page;
+  const previousSwitchTab = wx.switchTab;
+  global.Page = (definition) => { detailPage = definition; };
+  wx.switchTab = (options) => { target = options.url; };
+  try {
+    require("../../miniprogram/pages/product-detail/index.js");
+    detailPage.openCart();
+    assert.equal(target, "/pages/cart/index");
+    assert.ok(JSON.parse(read("miniprogram/app.json")).tabBar.list.some((item) => `/${item.pagePath}` === target));
+  } finally {
+    global.Page = previousPage;
+    wx.switchTab = previousSwitchTab;
+  }
+});
+
 test("cart validates latest product state and only selected available items checkout", () => {
   const page = read("miniprogram/pages/cart/index.js");
   assert.match(page, /productService\.validateCart/);
@@ -96,11 +135,26 @@ test("cart validates latest product state and only selected available items chec
   assert.match(page, /MIN_PURCHASE_QUANTITY_NOT_MET/);
 });
 
-test("cart presents real single-product recommendations and stays above the tab bar", () => {
+test("empty cart opens the package catalogue without changing stored cart", () => {
+  let cartPage, target;
+  const previousPage = global.Page, previousSwitchTab = wx.switchTab;
+  global.Page = (definition) => { cartPage = definition; };
+  wx.switchTab = ({ url }) => { target = url; };
+  const before = JSON.stringify(cart.getCart());
+  try {
+    require("../../miniprogram/pages/cart/index.js");
+    cartPage.goShopping();
+    assert.equal(target, "/pages/category/index");
+    assert.equal(storage.BEAUTY_SELECTED_CATEGORY_V1, "PACKAGE");
+    assert.equal(JSON.stringify(cart.getCart()), before);
+  } finally { global.Page = previousPage; wx.switchTab = previousSwitchTab; }
+});
+
+test("cart presents package recommendations and stays above the tab bar", () => {
   const page = read("miniprogram/pages/cart/index.js");
   const view = read("miniprogram/pages/cart/index.wxml");
   const style = read("miniprogram/pages/cart/index.wxss");
-  assert.match(page, /getRecommendedProducts\(\{ productType: "SINGLE", pageSize: 4 \}\)/);
+  assert.match(page, /getRecommendedProducts\(\{ productType: "PACKAGE", pageSize: 4 \}\)/);
   assert.match(view, /猜你喜欢/);
   assert.match(view, /盒组合装/);
   assert.match(view, /已选\{\{selectedCount\}\}件/);
@@ -123,13 +177,13 @@ test("server validates cart status, minimum quantity and authoritative checkout"
 test("confirmation removes only successful cart checkout products", () => {
   const confirm = read("miniprogram/pages/order-confirm/index.js");
   assert.match(confirm, /this\.checkout\.mode === "cart"/);
-  assert.match(confirm, /cartService\.removeItems\(this\.checkout\.items\.map/);
+  assert.match(confirm, /cartService\.removeUnchangedItems\(cartSnapshot, checkout\.items\)/);
 });
 
 test("order API keeps items array and validates through product API", () => {
   const api = read("cloudfunctions/orderApi/index.js");
   assert.match(api, /function normalizeItems\(items\)/);
-  assert.match(api, /data: \{ action: "validateCheckout", items \}/);
+  assert.match(api, /data: \{ action: "validateCheckout", items,/);
   assert.match(api, /items: toOrderItems\(checkout\.items\)/);
   assert.match(api, /packageQuantity/);
   assert.match(api, /packagePriceFen/);

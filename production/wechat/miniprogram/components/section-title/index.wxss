@@ -1,0 +1,3 @@
+.section-title { align-items: center; display: flex; justify-content: space-between; margin-bottom: 18rpx; }
+.section-title__text { color: #2d2927; font-size: 32rpx; font-weight: 600; }
+.section-title__action { color: #817a76; font-size: 24rpx; }

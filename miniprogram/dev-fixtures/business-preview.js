@@ -55,8 +55,8 @@ function buildMembers() {
     item.cumulativeBusinessPerformanceFen = item.personalPerformanceFen + item.teamPerformanceFen;
     item.effectiveOrderCount = item.quarterEffectiveOrderCount + index % 5;
     item.directCount = rows.filter((child) => child.referrerUserId === item._id).length;
-    item.canCopyPhone = depth === 1 && item.participantStatus === ACTIVE;
-    item.contactPhone = item.canCopyPhone ? item.maskedPhone.replace("****", "1234") : "";
+    item.canCopyPhone = false;
+    item.contactPhone = "";
   });
   return rows;
 }
@@ -145,7 +145,7 @@ function createBusinessPreview(scenario) {
         rewardSummary: { pendingAmountFen: 125000, settledAmountFen: 486500, categories: [{ rewardType: "DIRECT_REWARD", pendingAmountFen: 75000, settledAmountFen: 320000 }, { rewardType: "CITY_UMBRELLA_REWARD", pendingAmountFen: 50000, settledAmountFen: 86500 }, { rewardType: "TEAM_REWARD", pendingAmountFen: 0, settledAmountFen: 80000 }] },
         orderSummary: { counts: { PENDING_PAYMENT: 1, PAYMENT_REVIEW: 1, PAID: 1, SHIPPED: 1, RECEIVED: effectiveOrders, REFUND: 3 } },
         teamSummary: { quarterPerformanceFen, effectiveOrderCount: effectiveOrders, directCount, teamCount: data.members.length, activeTeamCount: data.members.filter((item) => item.participantStatus === ACTIVE).length, inactiveTeamCount: data.members.filter((item) => item.participantStatus === "INACTIVE").length },
-        referrerSummary: { nickname: "林岚", identityLevel: "PROVINCE", maskedPhone: "139****6618", canCopyPhone: true, contactPhone: "13912346618", boundAt: isoDaysAgo(420, 10) }
+        referrerSummary: { nickname: "林岚", identityLevel: "PROVINCE", maskedPhone: "139****6618", canCopyPhone: false, contactPhone: "", boundAt: isoDaysAgo(420, 10) }
       });
     },
     listMyDirectMembers(options) { const result = paginate(filterMembers(data.members.filter((item) => item.depth === 1), options), options); result.periodKey = "2026-Q3"; return Promise.resolve(result); },

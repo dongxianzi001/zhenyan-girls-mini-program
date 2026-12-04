@@ -19,6 +19,8 @@
 .progress-track { height: 12rpx; margin-top: 14rpx; overflow: hidden; border-radius: 999rpx; background: var(--ops-primary-soft); }
 .progress-track > view { height: 100%; border-radius: inherit; background: var(--ops-primary); }
 .complete-copy { display: block; padding-top: 30rpx; color: var(--ops-text-secondary); font-size: 25rpx; }
+.growth-actions { display: flex; gap: 16rpx; margin-top: 24rpx; }
+.growth-actions button { flex: 1; min-width: 0; margin: 0; font-size: 24rpx; color: var(--ops-primary-deep); }
 .quarter-value { display: flex; flex-direction: column; margin-top: 32rpx; }
 .quarter-value text:first-child { color: var(--ops-text-secondary); font-size: 23rpx; }
 .quarter-value text:last-child { margin-top: 7rpx; color: var(--ops-primary-deep); font-size: 50rpx; font-weight: 650; }

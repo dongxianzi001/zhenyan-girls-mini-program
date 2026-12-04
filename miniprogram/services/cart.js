@@ -187,6 +187,17 @@ function removeItems(productIds) {
   return saveCart(getCart().filter((item) => !ids[item.productId]));
 }
 
+// Only clear entries which still match what was present at submission time.
+function removeUnchangedItems(snapshot, orderedItems) {
+  const ordered = new Map((orderedItems || []).map((item) => [item.productId, item.quantity]));
+  const before = new Map((snapshot || []).map((item) => [item.productId, JSON.stringify(item)]));
+  const current = getCart();
+  const remaining = current.filter((item) => !ordered.has(item.productId)
+    || ordered.get(item.productId) !== item.quantity
+    || before.get(item.productId) !== JSON.stringify(item));
+  return remaining.length === current.length ? current : saveCart(remaining);
+}
+
 function updateQuantity(productId, quantity) {
   const cart = getCart();
   const item = cart.find((cartItem) => cartItem.productId === productId);
@@ -270,6 +281,7 @@ module.exports = {
   addItem,
   removeItem,
   removeItems,
+  removeUnchangedItems,
   updateQuantity,
   setItemSelected,
   toggleItem,

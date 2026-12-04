@@ -1,0 +1,11 @@
+<view class="page">
+  <view class="note">仅显示确认收货时属于您推荐团队的订单。订单金额不等于奖励或可提现余额。</view>
+  <view wx:if="{{loading}}" class="note">正在加载</view>
+  <empty-state wx:elif="{{error && !list.length}}" icon="!" title="团队订单加载失败" description="{{error}}" button-text="重试" bind:action="retry" />
+  <block wx:else>
+    <view wx:for="{{list}}" wx:key="_id" class="order"><text>确认收货 {{item.receivedText}}</text><text>{{item.amountText}}</text></view>
+    <empty-state wx:if="{{!list.length}}" icon="单" title="暂无已收货团队订单" description="符合条件的订单将在确认收货后显示" />
+    <view wx:if="{{error}}" class="note" bindtap="retry">{{error}}，点击重试</view>
+    <view wx:elif="{{hasMore}}" class="note">{{loadingMore ? '正在加载' : '上拉加载更多'}}</view>
+  </block>
+</view>

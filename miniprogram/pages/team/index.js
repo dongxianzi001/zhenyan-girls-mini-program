@@ -11,6 +11,7 @@ function withTimeout(request) {
 
 Page({
   data: { loading: true, hasLoaded: false, error: "", profile: {}, quarterly: {}, rules: {}, identityText: "普通用户", settlementText: "普通用户", progress: {} },
+  openV3Growth() { wx.navigateTo({ url: "/pages/growth-center/index" }); },
   onShow() { if (!this.loadedAt || Date.now() - this.loadedAt > 30000) this.loadAgentInfo({ silent: true }); },
   loadAgentInfo(options) {
     if (this.loadingPromise) return this.loadingPromise;

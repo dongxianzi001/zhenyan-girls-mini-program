@@ -28,7 +28,7 @@ const ORDER_STATUS_META = {
     label: "待发货",
     type: "paid",
     note: "等待商家发货",
-    userActions: ["requestRefund"]
+    userActions: []
   },
   REFUND_REVIEW: {
     label: "退款审核中",
@@ -46,7 +46,7 @@ const ORDER_STATUS_META = {
     label: "待收货",
     type: "shipped",
     note: "商品已发出",
-    userActions: ["confirmReceipt"]
+    userActions: []
   },
   RECEIVED: {
     label: "已完成",

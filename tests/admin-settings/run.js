@@ -29,6 +29,7 @@ class Query {
   }
   async get() { return { data: clone(this.rows()) }; }
   async update({ data }) {
+    if (this.db.failKey && this.rows().some((row) => row.key === this.db.failKey)) throw new Error("injected update failure");
     let updated = 0;
     (this.db.state[this.name] || []).forEach((row, index) => {
       if (matches(row, this.query)) {
@@ -60,6 +61,14 @@ class MemoryDb {
     this.command = { in: (values) => ({ __in: values }) };
   }
   collection(name) { return new Collection(this, name); }
+  async runTransaction(callback) {
+    const transaction = new MemoryDb(this.state.systemSettings);
+    transaction.failKey = this.failKey;
+    const result = await callback(transaction);
+    this.state = transaction.state;
+    this.writes.push(...transaction.writes);
+    return result;
+  }
   serverDate() { return new Date("2026-09-11T00:00:00.000Z"); }
   setting(key) { return clone(this.state.systemSettings.find((item) => item.key === key)); }
 }
@@ -107,6 +116,42 @@ function payload(v21EffectiveAt) {
 
 const cases = [];
 function test(name, run) { cases.push({ name, run }); }
+
+test("V3 operational save leaves historical and unrelated settings untouched", async () => {
+  const db = new MemoryDb(baseSettings());
+  const before = clone(db.state.systemSettings);
+  const result = await loadApi(db).main({ action: "updateV3OperationalSettings", settings: { lowStockThreshold: 8 }, expected: { lowStockThreshold: 5 } });
+  assert.equal(result.success, true);
+  assert.deepStrictEqual(db.writes.map((write) => write.key), ["lowStockThreshold"]);
+  for (const key of ["thirdPartyPayment", "withdrawRules", "rewardRules"]) {
+    assert.deepStrictEqual(db.setting(key), before.find((row) => row.key === key));
+  }
+  const rejected = await loadApi(db).main({ action: "updateV3OperationalSettings", settings: { rewardRules: { v21EffectiveAt: "" } } });
+  assert.equal(rejected.code, "INVALID_REQUEST");
+  assert.equal(db.writes.length, 1);
+});
+
+test("V3 operational save rolls back all fields if an update fails", async () => {
+  const db = new MemoryDb(baseSettings());
+  const before = clone(db.state.systemSettings);
+  db.failKey = "thirdPartyPayment";
+  const result = await loadApi(db).main({ action: "updateV3OperationalSettings", settings: {
+    lowStockThreshold: 8, thirdPartyPayment: { qrCodeImage: "cloud://test/new.png", instructions: "new" }
+  }, expected: { lowStockThreshold: 5, thirdPartyPayment: { qrCodeImage: "cloud://test/payment.png", instructions: "scan and pay" } } });
+  assert.equal(result.success, false);
+  assert.deepStrictEqual(db.state.systemSettings, before);
+  assert.equal(db.writes.length, 0);
+});
+
+test("V3 operational save rejects stale settings without writing", async () => {
+  const db = new MemoryDb(baseSettings({ lowStockThreshold: 9 }));
+  const result = await loadApi(db).main({ action: "updateV3OperationalSettings", settings: { lowStockThreshold: 8 }, expected: { lowStockThreshold: 5 } });
+  assert.equal(result.code, "SETTINGS_CHANGED");
+  assert.equal(db.setting("lowStockThreshold").value, 9);
+  assert.equal(db.writes.length, 0);
+  const ok = await loadApi(db).main({ action: "updateV3OperationalSettings", settings: { lowStockThreshold: 8 }, expected: { lowStockThreshold: 9 } });
+  assert.equal(ok.success, true);
+});
 
 test("operational settings save no longer requires allowDevPaymentSimulation", async () => {
   const db = new MemoryDb(baseSettings());
@@ -178,11 +223,12 @@ test("a legacy allowDevPaymentSimulation value is read-only and never updated", 
   assert.ok(!db.writes.some((write) => write.key === "allowDevPaymentSimulation"));
 });
 
-test("Admin Web preserves explicit Shanghai timestamps without toISOString", () => {
+test("Admin Web uses the V3 field-limited settings action", () => {
   const page = fs.readFileSync(path.join(ROOT, "admin-web", "src", "views", "SettingsPage.vue"), "utf8");
-  assert.match(page, /isExplicitShanghaiTimestamp/);
-  assert.match(page, /v21EffectiveAt:\s*rewardV21EffectiveAt/);
-  assert.doesNotMatch(page, /rewardV21EffectiveAt[^\n]*toISOString/);
+  const service = fs.readFileSync(path.join(ROOT, "admin-web", "src", "services", "settings.js"), "utf8");
+  assert.match(service, /updateV3OperationalSettings/);
+  assert.match(page, /saveOperationalSettings\(changes, expected\)/);
+  assert.doesNotMatch(page, /saveOperationalSettings\(\{[^\n]*withdrawRules/);
 });
 
 (async () => {

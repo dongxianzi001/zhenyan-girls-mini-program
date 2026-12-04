@@ -1,0 +1,13 @@
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const source = fs.readFileSync(path.join(__dirname, "../../admin-web/src/views/OrderDetailPage.vue"), "utf8");
+assert.ok(source.includes("detail.order.economicDomain === 'V3'"));
+assert.ok(source.includes("['SHIPPED', 'RECEIVED'].includes(detail.order.status)"));
+assert.ok(source.includes("await processV3DueReceipt(orderId)"));
+assert.ok(source.includes("result.economicProcessingComplete === true"));
+assert.ok(source.includes("result.receipt.reason === \"NOT_DUE\""));
+assert.ok(source.includes("订单尚未达到七天收货期限，未执行收货。"));
+assert.ok(source.includes("模拟奖励不等于正式结算或可提现余额"));
+assert.ok(!source.includes("retryIncompleteOrderRewards"));
+console.log("V3 admin order detail actions are separated from legacy rewards");

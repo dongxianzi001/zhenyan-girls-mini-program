@@ -332,16 +332,14 @@ test("32 forged event envId cannot bypass runtime allowlist", async () => {
   );
   assert.strictEqual(databaseCalled, false);
 });
-test("33 prepareStructure requires a real allowlisted runtime source", async () => {
+test("33 allowlisted runtime still rejects quarantined maintenance before database access", async () => {
   const diagnostic = resolveRuntimeEnvironment({ runtimeContext: { namespace: TEST_ENV_ID } });
   let databaseCalled = false;
-  const result = await executeAction({
-    action: "prepareStructure",
-    diagnostic,
+  await assert.rejects(() => executeAction({
+    action: "prepareStructure", diagnostic,
     getDatabase: () => { databaseCalled = true; return new MemoryDb(); }
-  });
-  assert.strictEqual(databaseCalled, true);
-  assert.strictEqual(result.createdCollections.length, 23);
+  }), (error) => error.code === "TEST_MAINTENANCE_DISABLED");
+  assert.strictEqual(databaseCalled, false);
 });
 
 (async () => {

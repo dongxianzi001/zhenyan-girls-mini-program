@@ -1,6 +1,10 @@
+const { isTestRuntime, TEST_ENV_ID } = require("./_shared/test-runtime");
+const { inFormalEnvironment, isFormalOrderRuntime, formalCloudFile } = require("./_shared/v3-formal-order-runtime");
 const cloud = require("wx-server-sdk");
 const adminIdentity = require("./adminIdentity");
 const { OFFICIAL_PACKAGES, PRODUCT_TYPE, SALE_MODE, normalizeProductType, normalizeSaleMode, singlePerformanceConfig } = require("./_shared/product-model");
+const { runTransactionWithRetry, normalizeTransactionErrorCode } = require("./_shared/transaction-retry");
+const { getV3StockThreshold, getV3OperationsSettings, saveV3OperationsSettings, listV3SettingsAudit } = require("./v3-operations-settings");
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
@@ -14,7 +18,9 @@ const MAX_CATEGORY_PAGE_SIZE = 100;
 const DEFAULT_LOW_STOCK_THRESHOLD = 5;
 const SALES_STATUSES = ["PAID", "SHIPPED", "RECEIVED"];
 const PRODUCT_IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-const MAX_PRODUCT_IMAGE_SIZE = 5 * 1024 * 1024;
+// A 4 MB file leaves room for Base64 and JSON in the synchronous invocation.
+const MAX_PRODUCT_IMAGE_SIZE = 4 * 1024 * 1024;
+const FORMAL_PRODUCT_SCOPE = { economicDomain: "V3", fundDomain: "FORMAL", isTestData: false };
 
 function success(data) {
   return { success: true, data };
@@ -90,7 +96,7 @@ function decodeProductImage(params) {
   if (typeof params.fileBase64 !== "string" || !params.fileBase64) throw createBusinessError("INVALID_IMAGE", "图片数据无效，请重新选择图片");
   const fileContent = Buffer.from(params.fileBase64, "base64");
   if (!fileContent.length) throw createBusinessError("INVALID_IMAGE", "图片数据无效，请重新选择图片");
-  if (fileContent.length > MAX_PRODUCT_IMAGE_SIZE) throw createBusinessError("IMAGE_TOO_LARGE", "图片大小不能超过 5MB");
+  if (fileContent.length > MAX_PRODUCT_IMAGE_SIZE) throw createBusinessError("IMAGE_TOO_LARGE", "图片大小不能超过 4 MB");
   return { fileContent, extension: PRODUCT_IMAGE_TYPES[mimeType] };
 }
 
@@ -154,7 +160,7 @@ function normalizeRewardConfig(value, productType, priceFen) {
   };
 }
 
-function normalizePerformanceConfig(value, productType, legacyRewardConfig) {
+function normalizePerformanceConfig(value, productType, legacyRewardConfig, packageCode) {
   const config = value && typeof value === "object" ? value : {};
   const legacy = legacyRewardConfig && typeof legacyRewardConfig === "object" ? legacyRewardConfig : {};
   const defaults = singlePerformanceConfig();
@@ -164,6 +170,8 @@ function normalizePerformanceConfig(value, productType, legacyRewardConfig) {
   const teamPerformanceEligible = normalizeBoolean(config.teamPerformanceEligible, legacyPackageEligible);
   return {
     teamPerformanceEligible,
+    directRecruitEligible: productType === PRODUCT_TYPE.PACKAGE && packageCode !== "MASK"
+      && (["PRINCIPAL", "PARTNER"].includes(packageCode) || config.directRecruitEligible === true),
     agentUpgradeEligible: normalizeBoolean(config.agentUpgradeEligible, teamPerformanceEligible)
   };
 }
@@ -241,7 +249,7 @@ function normalizeProduct(source, fallback) {
     packageItems,
     totalBoxes,
     rewardConfig: normalizeRewardConfig(product.rewardConfig !== undefined ? product.rewardConfig : existing.rewardConfig, productType, priceFen),
-    performanceConfig: normalizePerformanceConfig(product.performanceConfig !== undefined ? product.performanceConfig : existing.performanceConfig, productType, existing.rewardConfig)
+    performanceConfig: normalizePerformanceConfig(product.performanceConfig !== undefined ? product.performanceConfig : existing.performanceConfig, productType, existing.rewardConfig, packageCode)
   };
 }
 
@@ -266,13 +274,19 @@ function normalizeCategory(source, fallback) {
   };
 }
 
-async function getProductById(productId) {
-  const result = await db.collection(PRODUCTS).where({ _id: productId }).limit(1).get();
+async function getProductById(productId, source = db) {
+  const result = await source.collection(PRODUCTS).where({ _id: productId }).limit(1).get();
   const product = result.data[0];
   if (!product) {
     throw createBusinessError("PRODUCT_NOT_FOUND", "商品不存在");
   }
   return product;
+}
+
+function assertV3Product(product) {
+  if (!product || product.economicDomain !== "V3") {
+    throw createBusinessError("HISTORICAL_PRODUCT_READ_ONLY", "历史商品仅供查询，不能修改或删除");
+  }
 }
 
 async function getCategoryById(categoryId) {
@@ -291,20 +305,39 @@ async function ensureCategoryCodeAvailable(code, categoryId) {
   }
 }
 
-async function ensurePackageCodeAvailable(code, productId) {
+async function ensurePackageCodeAvailable(code, productId, source = db) {
   if (!code) return;
-  const result = await db.collection(PRODUCTS).where({ packageCode: code }).limit(1).get();
-  if (result.data.length && result.data[0]._id !== productId) {
+  const result = await source.collection(PRODUCTS).where({ packageCode: code, economicDomain: "V3" }).limit(2).get();
+  if (result.data.some((item) => item._id !== productId)) {
     throw createBusinessError("PACKAGE_CODE_EXISTS", "套餐编码已存在");
   }
+}
+
+// All V3 package-code writers touch the same document in their transaction.
+// This serializes the check with creation, rename, and official seeding.
+async function withProductCodeLock(callback, formal = false) {
+  const result = await runTransactionWithRetry(db, async (tx) => {
+    const lock = await tx.collection("v3ProductCodeControl").where({ _id: "V3_PRODUCT_CODE_LOCK" }).limit(1).get();
+    const control = lock.data[0];
+    if (!control || control.domain !== "V3"
+      || (formal && (control.fundDomain !== "FORMAL" || control.isTestData !== false))) {
+      throw createBusinessError("PRODUCT_CODE_CONTROL_NOT_READY", "套餐编码控制尚未就绪");
+    }
+    const updated = await tx.collection("v3ProductCodeControl").doc("V3_PRODUCT_CODE_LOCK").update({ data: { revision: command.inc(1) } });
+    if (formal && updated?.stats?.updated !== 1) {
+      throw createBusinessError("PRODUCT_CODE_CONTROL_NOT_READY", "套餐编码控制尚未就绪");
+    }
+    return callback(tx);
+  }, { step: "v3-product-code" });
+  return result && result.result !== undefined ? result.result : result;
 }
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function buildProductQuery(params, lowStockThreshold) {
-  const baseQuery = {};
+function buildProductQuery(params, lowStockThreshold, formal) {
+  const baseQuery = formal ? { ...FORMAL_PRODUCT_SCOPE } : {};
   const keyword = normalizeText(params.keyword, 100);
   const categoryId = normalizeText(params.categoryId, 100);
   if (categoryId) {
@@ -332,31 +365,40 @@ function buildProductQuery(params, lowStockThreshold) {
   );
 }
 
-async function enrichSales(products) {
-  const ids = products.map((item) => item._id).filter(Boolean);
-  if (!ids.length) return products;
-  const result = await db.collection("orders").aggregate()
-    .match({ status: command.in(SALES_STATUSES) })
-    .unwind("$items")
-    .match({ "items.productId": command.in(ids) })
-    .group({ _id: { orderId: "$_id", productId: "$items.productId" }, quantityCount: command.aggregate.sum("$items.quantity") })
-    .group({ _id: "$_id.productId", quantityCount: command.aggregate.sum("$quantityCount"), orderCount: command.aggregate.sum(1) })
-    .end();
-  const counts = (result.list || []).reduce((map, item) => { map[item._id] = { quantityCount: Number(item.quantityCount) || 0, orderCount: Number(item.orderCount) || 0 }; return map; }, {});
+async function enrichSales(products, formal) {
+  async function countSales(items, v3) {
+    const ids = items.map((item) => item._id).filter(Boolean);
+    if (!ids.length) return {};
+    const match = { status: command.in(SALES_STATUSES) };
+    if (v3) match.economicDomain = "V3";
+    if (formal) Object.assign(match, FORMAL_PRODUCT_SCOPE);
+    const result = await db.collection("orders").aggregate()
+      .match(match)
+      .unwind("$items")
+      .match({ "items.productId": command.in(ids) })
+      .group({ _id: { orderId: "$_id", productId: "$items.productId" }, quantityCount: command.aggregate.sum("$items.quantity") })
+      .group({ _id: "$_id.productId", quantityCount: command.aggregate.sum("$quantityCount"), orderCount: command.aggregate.sum(1) })
+      .end();
+    return (result.list || []).reduce((map, item) => { map[item._id] = { quantityCount: Number(item.quantityCount) || 0, orderCount: Number(item.orderCount) || 0 }; return map; }, {});
+  }
+  const [v3Counts, historicalCounts] = await Promise.all([
+    countSales(products.filter((item) => item.economicDomain === "V3"), true),
+    countSales(products.filter((item) => item.economicDomain !== "V3"), false)
+  ]);
   return products.map((item) => Object.assign({}, item, {
     productType: normalizeProductType(item.productType),
     salesCount: normalizeProductType(item.productType) === PRODUCT_TYPE.PACKAGE
-      ? ((counts[item._id] && counts[item._id].orderCount) || 0)
-      : ((counts[item._id] && counts[item._id].quantityCount) || 0)
+      ? (((item.economicDomain === "V3" ? v3Counts : historicalCounts)[item._id] || {}).orderCount || 0)
+      : (((item.economicDomain === "V3" ? v3Counts : historicalCounts)[item._id] || {}).quantityCount || 0)
   }));
 }
 
-async function listProducts(params, context) {
+async function listProducts(params, context, formal, formalCatalog) {
   await assertAdmin(context);
   const page = normalizePage(params.page, 1);
   const pageSize = Math.min(normalizePage(params.pageSize, 20), MAX_PRODUCT_PAGE_SIZE);
-  const lowStockThreshold = await getLowStockThreshold();
-  const query = buildProductQuery(params, lowStockThreshold);
+  const lowStockThreshold = formal || params.economicDomain === "V3" ? await getV3StockThreshold(db, formal) : await getLowStockThreshold();
+  const query = buildProductQuery(params, lowStockThreshold, formal);
   const collection = db.collection(PRODUCTS).where(query);
   const [countResult, listResult] = await Promise.all([
     collection.count(),
@@ -366,7 +408,8 @@ async function listProducts(params, context) {
       .get()
   ]);
   return {
-    list: await enrichSales(listResult.data),
+    list: await enrichSales(listResult.data, formal),
+    ...(formal ? { imagesOnly: true, formalCatalog } : {}),
     page,
     pageSize,
     total: countResult.total,
@@ -375,14 +418,24 @@ async function listProducts(params, context) {
   };
 }
 
-async function getProduct(params, context) {
+function assertImageProductScope(product, formal) {
+  assertV3Product(product);
+  if (formal ? Object.entries(FORMAL_PRODUCT_SCOPE).some(([key, value]) => product[key] !== value)
+    : product.fundDomain === "FORMAL" || product.isTestData === false) {
+    throw createBusinessError("V3_PRODUCT_DOMAIN_MISMATCH", "当前环境不能维护该商品的图片");
+  }
+}
+
+async function getProduct(params, context, formal) {
   await assertAdmin(context);
   const productId = normalizeText(params.productId, 100);
   if (!productId) {
     throw createBusinessError("INVALID_PRODUCT_ID", "商品参数无效");
   }
   const product = await getProductById(productId);
-  return { product: (await enrichSales([product]))[0] };
+  if (formal) assertImageProductScope(product, true);
+  const [view] = await enrichSales([product], formal);
+  return { product: formal ? { ...view, imagesOnly: true } : view };
 }
 
 async function uploadProductImage(params, context) {
@@ -394,18 +447,105 @@ async function uploadProductImage(params, context) {
   return { fileID: uploaded.fileID };
 }
 
+function imageSnapshot(product) {
+  return { coverImage: product.coverImage || "", mainImage: product.mainImage || "",
+    detailImages: product.detailImages || product.images || [] };
+}
+
+function imageInput(value) {
+  if (!value || typeof value.coverImage !== "string" || typeof value.mainImage !== "string"
+    || !Array.isArray(value.detailImages) || value.detailImages.length > 9
+    || ![value.coverImage, value.mainImage, ...value.detailImages].every((id) => typeof id === "string" && id.length <= 1000 && id === id.trim())
+    || value.detailImages.some((id) => !id)) {
+    throw createBusinessError("INVALID_PRODUCT_IMAGES", "图片资料有误，请重新加载后保存");
+  }
+  return { coverImage: value.coverImage, mainImage: value.mainImage, detailImages: value.detailImages };
+}
+
+async function updateProductImages(params, context, formal) {
+  await assertAdmin(context);
+  const productId = normalizeText(params.productId, 100);
+  if (!productId) throw createBusinessError("INVALID_PRODUCT_ID", "商品参数无效");
+  const images = imageInput(params.images);
+  const expected = imageInput(params.expectedImages);
+  const result = await runTransactionWithRetry(db, async (tx) => {
+    const product = await getProductById(productId, tx);
+    assertImageProductScope(product, formal);
+    const current = imageSnapshot(product);
+    if (JSON.stringify(images) === JSON.stringify(current)) return { productId, changed: false };
+    if (JSON.stringify(expected) !== JSON.stringify(current)) {
+      throw createBusinessError("PRODUCT_IMAGES_CHANGED", "商品图片已被修改，请重新加载后保存");
+    }
+    const prior = new Set([current.coverImage, current.mainImage, ...current.detailImages]);
+    const requested = [images.coverImage, images.mainImage, ...images.detailImages].filter(Boolean);
+    if (requested.some((id) => {
+      if (prior.has(id)) return false;
+      const path = id.slice(id.indexOf("/", "cloud://".length));
+      const sameEnvironment = formal ? formalCloudFile(id) : id.startsWith(`cloud://${TEST_ENV_ID}.`);
+      return !sameEnvironment || !/^\/products\/\d+_[a-z0-9]+\.(?:jpe?g|png|webp)$/i.test(path);
+    })) {
+      throw createBusinessError("INVALID_PRODUCT_IMAGE_FILE", "只能保存当前环境上传的商品图片");
+    }
+    const updated = await tx.collection(PRODUCTS).doc(productId).update({
+      data: { ...images, images: images.detailImages, updatedAt: db.serverDate() }
+    });
+    if (updated?.stats?.updated !== 1) throw createBusinessError("PRODUCT_IMAGES_CHANGED", "商品图片保存失败，请重新加载");
+    return { productId, changed: true };
+  }, { step: "v3-product-images" });
+  return result?.result ?? result;
+}
+
 async function createProduct(params, context) {
   await assertAdmin(context);
   const product = normalizeProduct(params.product);
+  if (product.productType !== PRODUCT_TYPE.PACKAGE) throw createBusinessError("V3_PACKAGE_ONLY", "V3只能新增套餐商品");
+  assertConfiguredPackageEligibility(product.packageCode, params.product, null);
+  assertOfficialPackageEligibility(product);
+  if (product.enabled) assertSalePrice(product);
   if (product.productType === PRODUCT_TYPE.SINGLE) await getCategoryById(product.categoryId);
-  await ensurePackageCodeAvailable(product.packageCode);
-  const result = await db.collection(PRODUCTS).add({
+  return withProductCodeLock(async (tx) => {
+  await ensurePackageCodeAvailable(product.packageCode, undefined, tx);
+  const result = await tx.collection(PRODUCTS).add({
     data: Object.assign({}, product, {
+      economicDomain: "V3",
       createdAt: db.serverDate(),
       updatedAt: db.serverDate()
     })
   });
   return { productId: result._id };
+  });
+}
+
+function assertConfiguredPackageEligibility(packageCode, input, existing) {
+  if (["PRINCIPAL", "PARTNER", "MASK"].includes(packageCode)) return;
+  const proposed = input && typeof input === "object" ? input : {};
+  const reward = proposed.rewardConfig !== undefined ? proposed.rewardConfig : existing && existing.rewardConfig;
+  const performance = proposed.performanceConfig !== undefined ? proposed.performanceConfig : existing && existing.performanceConfig;
+  if (!reward || typeof reward.directEligible !== "boolean" || !performance
+    || ["teamPerformanceEligible", "agentUpgradeEligible", "directRecruitEligible"].some((key) => typeof performance[key] !== "boolean")) {
+    throw createBusinessError("V3_PACKAGE_CONFIGURATION_NOT_READY", "请明确设置套餐的直属奖励、业绩和晋级资格");
+  }
+}
+
+function assertOfficialPackageEligibility(product) {
+  const official = OFFICIAL_PACKAGES.find((item) => item.packageCode === product.packageCode);
+  if (!official) return;
+  if (product.packageCode === "MASK" && (!Array.isArray(product.packageItems)
+    || product.packageItems.length !== 1 || product.packageItems[0].quantity !== 10)) {
+    throw createBusinessError("V3_PACKAGE_CONFIGURATION_NOT_READY", "面膜套餐每组须为10盒，请核对套餐组成");
+  }
+  if (product.priceFen !== official.priceFen || !product.rewardConfig || product.rewardConfig.directEligible !== true
+    || !product.performanceConfig || product.performanceConfig.teamPerformanceEligible !== true
+    || product.performanceConfig.agentUpgradeEligible !== true
+    || product.performanceConfig.directRecruitEligible !== official.performanceConfig.directRecruitEligible) {
+    throw createBusinessError("V3_PACKAGE_CONFIGURATION_NOT_READY", "固定套餐价格或奖励资格不符合V3规则，请核对后保存");
+  }
+}
+
+function assertSalePrice(product) {
+  if (!Number.isSafeInteger(product.priceFen) || product.priceFen <= 0) {
+    throw createBusinessError("INVALID_SALE_PRICE", "上架套餐的售价必须大于零");
+  }
 }
 
 async function updateProduct(params, context) {
@@ -414,35 +554,106 @@ async function updateProduct(params, context) {
   if (!productId) {
     throw createBusinessError("INVALID_PRODUCT_ID", "商品参数无效");
   }
-  const existing = await getProductById(productId);
+  return withProductCodeLock(async (tx) => {
+  const existing = await getProductById(productId, tx);
+  assertV3Product(existing);
+  const hasStockSnapshot = params.expectedStock !== undefined;
+  if (hasStockSnapshot && (!Number.isSafeInteger(params.expectedStock) || params.expectedStock < 0 || existing.stock !== params.expectedStock)) {
+    throw createBusinessError("PRODUCT_STOCK_CHANGED", "库存已变化，请重新打开商品后核对再保存");
+  }
+  if (params.expectedPackageItems !== undefined) {
+    const expected = normalizePackageItems(params.expectedPackageItems);
+    const current = normalizePackageItems(existing.packageItems);
+    if (JSON.stringify(expected) !== JSON.stringify(current)) {
+      throw createBusinessError("PRODUCT_PACKAGE_CHANGED", "套餐组成已变化，请重新打开商品后核对再保存");
+    }
+  }
   const product = normalizeProduct(params.product, existing);
+  if (OFFICIAL_PACKAGES.some((item) => item.packageCode === existing.packageCode)
+    && product.packageCode !== existing.packageCode) {
+    throw createBusinessError("OFFICIAL_PACKAGE_CODE_LOCKED", "固定套餐编码不能修改，请新建其他套餐");
+  }
+  if (product.productType === PRODUCT_TYPE.PACKAGE) {
+    assertConfiguredPackageEligibility(product.packageCode, params.product, existing);
+    assertOfficialPackageEligibility(product);
+    if (product.enabled) assertSalePrice(product);
+  }
+  if (!hasStockSnapshot && product.stock !== existing.stock) {
+    throw createBusinessError("PRODUCT_STOCK_VERSION_REQUIRED", "请使用新版后台调整库存，或重新打开商品核对");
+  }
+  if (product.productType !== PRODUCT_TYPE.PACKAGE && product.enabled) throw createBusinessError("V3_PACKAGE_ONLY", "普通单品只能保留历史记录或下架");
   if (product.productType === PRODUCT_TYPE.SINGLE) await getCategoryById(product.categoryId);
-  await ensurePackageCodeAvailable(product.packageCode, productId);
-  await db.collection(PRODUCTS).doc(productId).update({
+  await ensurePackageCodeAvailable(product.packageCode, productId, tx);
+  const filter = { _id: productId, economicDomain: "V3" };
+  if (hasStockSnapshot) filter.stock = params.expectedStock;
+  else delete product.stock;
+  const updated = await tx.collection(PRODUCTS).where(filter).update({
     data: Object.assign({}, product, { updatedAt: db.serverDate() })
   });
+  if (!updated.stats || updated.stats.updated !== 1) throw createBusinessError("PRODUCT_STOCK_CHANGED", "库存已变化，请重新打开商品后核对再保存");
   return { productId };
+  });
 }
 
-async function ensureOfficialPackages(params, context) {
+async function ensureOfficialPackages(params, context, formal = false) {
   await assertAdmin(context);
-  const initialStock = Number(params.initialStock);
+  const initialStock = formal ? 0 : Number(params.initialStock);
   if (!Number.isInteger(initialStock) || initialStock < 0) {
     throw createBusinessError("INVALID_STOCK", "请输入套餐初始库存");
   }
   const results = [];
   for (const seed of OFFICIAL_PACKAGES) {
-    const existingResult = await db.collection(PRODUCTS).where({ packageCode: seed.packageCode }).limit(1).get();
+    const outcome = await withProductCodeLock(async (tx) => {
+    const scope = formal ? FORMAL_PRODUCT_SCOPE : { economicDomain: "V3" };
+    const existingResult = await tx.collection(PRODUCTS).where({ packageCode: seed.packageCode, ...scope }).limit(2).get();
+    if (existingResult.data.length > 1) throw createBusinessError("PACKAGE_CODE_EXISTS", "套餐编码已存在重复记录");
     const existing = existingResult.data[0];
     if (existing) {
-      results.push({ productId: existing._id, packageCode: seed.packageCode, action: "unchanged" });
+      return { productId: existing._id, packageCode: seed.packageCode, action: "unchanged" };
     } else {
       const product = normalizeProduct(Object.assign({ categoryId: "", coverImage: "", detailImages: [], description: "", tags: [], stock: initialStock }, seed));
-      const added = await db.collection(PRODUCTS).add({ data: Object.assign({}, product, { createdAt: db.serverDate(), updatedAt: db.serverDate() }) });
-      results.push({ productId: added._id, packageCode: seed.packageCode, action: "created" });
+      if (formal) {
+        product.enabled = false;
+        assertOfficialPackageEligibility(product);
+      }
+      const added = await tx.collection(PRODUCTS).add({
+        data: { ...product, ...scope, createdAt: db.serverDate(), updatedAt: db.serverDate() }
+      });
+      return { productId: added._id, packageCode: seed.packageCode, action: "created" };
     }
+    }, formal);
+    results.push(outcome);
   }
   return { packages: results };
+}
+
+async function updateFormalPackageAvailability(params, context) {
+  await assertAdmin(context);
+  const productId = normalizeText(params.productId, 100);
+  if (!productId || !Number.isSafeInteger(params.stock) || params.stock < 0
+    || !Number.isSafeInteger(params.expectedStock) || params.expectedStock < 0
+    || typeof params.enabled !== "boolean" || typeof params.expectedEnabled !== "boolean") {
+    throw createBusinessError("INVALID_REQUEST", "请核对库存和商品状态");
+  }
+  return withProductCodeLock(async (tx) => {
+    const product = await getProductById(productId, tx);
+    assertImageProductScope(product, true);
+    if (product.productType !== PRODUCT_TYPE.PACKAGE || !OFFICIAL_PACKAGES.some((seed) => seed.packageCode === product.packageCode)) {
+      throw createBusinessError("V3_PACKAGE_ONLY", "仅支持已确认的三个固定套餐");
+    }
+    if (product.stock !== params.expectedStock || product.enabled !== params.expectedEnabled) {
+      throw createBusinessError("PRODUCT_STOCK_CHANGED", "库存或上架状态已变化，请重新加载");
+    }
+    if (params.enabled) assertOfficialPackageEligibility(product);
+    if (product.stock === params.stock && product.enabled === params.enabled) return { productId, changed: false };
+    const updated = await tx.collection(PRODUCTS).where({
+      _id: productId, ...FORMAL_PRODUCT_SCOPE, stock: params.expectedStock, enabled: params.expectedEnabled
+    }).update({ data: { stock: params.stock, enabled: params.enabled, updatedAt: db.serverDate() } });
+    if (updated?.stats?.updated !== 1) {
+      throw createBusinessError("PRODUCT_STOCK_CHANGED", "库存或上架状态已变化，请重新加载");
+    }
+    return { productId, changed: true };
+  }, true);
 }
 
 async function setProductEnabled(params, context) {
@@ -451,11 +662,20 @@ async function setProductEnabled(params, context) {
   if (!productId || typeof params.enabled !== "boolean") {
     throw createBusinessError("INVALID_REQUEST", "商品状态参数无效");
   }
-  await getProductById(productId);
-  await db.collection(PRODUCTS).doc(productId).update({
+  return withProductCodeLock(async (tx) => {
+  const existing = await getProductById(productId, tx);
+  assertV3Product(existing);
+  if (params.enabled && normalizeProductType(existing.productType) !== PRODUCT_TYPE.PACKAGE) throw createBusinessError("V3_PACKAGE_ONLY", "普通单品已停止新销售，不能重新上架");
+  if (params.enabled) {
+    assertConfiguredPackageEligibility(existing.packageCode, existing, null);
+    assertOfficialPackageEligibility(existing);
+    assertSalePrice(existing);
+  }
+  await tx.collection(PRODUCTS).doc(productId).update({
     data: { enabled: params.enabled, updatedAt: db.serverDate() }
   });
   return { productId, enabled: params.enabled };
+  });
 }
 
 async function setProductRecommended(params, context) {
@@ -464,7 +684,7 @@ async function setProductRecommended(params, context) {
   if (!productId || typeof params.recommended !== "boolean") {
     throw createBusinessError("INVALID_REQUEST", "商品推荐状态参数无效");
   }
-  await getProductById(productId);
+  assertV3Product(await getProductById(productId));
   await db.collection(PRODUCTS).doc(productId).update({
     data: { recommended: params.recommended, updatedAt: db.serverDate() }
   });
@@ -477,9 +697,8 @@ async function deleteProduct(params, context) {
   if (!productId) {
     throw createBusinessError("INVALID_PRODUCT_ID", "商品参数无效");
   }
-  await getProductById(productId);
-  await db.collection(PRODUCTS).doc(productId).remove();
-  return { productId };
+  assertV3Product(await getProductById(productId));
+  throw createBusinessError("PRODUCT_DELETE_DISABLED", "商品记录需要保留，请改为下架");
 }
 
 async function listCategories(params, context) {
@@ -545,19 +764,41 @@ async function setCategoryEnabled(params, context) {
 }
 
 exports.main = async (event = {}, context = {}) => {
+  const test = isTestRuntime(process.env, context);
+  const formal = process.env.V3_FORMAL_PRODUCT_IMAGES === "enabled" && inFormalEnvironment(process.env, context);
+  if (!test && !formal) return failure("TEST_ENVIRONMENT_REQUIRED", "当前环境未启用商品维护");
   try {
     const params = getParams(event);
+    const formalCatalog = formal && isFormalOrderRuntime(process.env, context);
+    if (["getV3OperationsSettings", "saveV3OperationsSettings", "listV3SettingsAudit"].includes(params.action)) {
+      const identity = await assertAdmin(context);
+      if (params.action === "getV3OperationsSettings") return success(await getV3OperationsSettings(db, formal));
+      if (params.action === "saveV3OperationsSettings") return success(await saveV3OperationsSettings(db, formal, params, identity));
+      const page = normalizePage(params.page, 1);
+      if (page > 1000) return failure("INVALID_REQUEST", "页码超出范围");
+      return success(await listV3SettingsAudit(db, formal, page));
+    }
+    const formalCatalogAction = ["ensureOfficialPackages", "updateFormalPackageAvailability"].includes(params.action);
+    if (formal && !(formalCatalog && formalCatalogAction)
+      && !["listProducts", "getProduct", "listCategories", "uploadProductImage", "updateProductImages"].includes(params.action)) {
+      return failure("PRODUCT_IMAGES_ONLY", "当前仅开放正式商品图片维护");
+    }
     let data;
     switch (params.action) {
-      case "listProducts": data = await listProducts(params, context); break;
-      case "getProduct": data = await getProduct(params, context); break;
+      case "listProducts": data = await listProducts(params, context, formal, formalCatalog); break;
+      case "getProduct": data = await getProduct(params, context, formal); break;
       case "uploadProductImage": data = await uploadProductImage(params, context); break;
+      case "updateProductImages": data = await updateProductImages(params, context, formal); break;
       case "createProduct": data = await createProduct(params, context); break;
       case "updateProduct": data = await updateProduct(params, context); break;
       case "setProductEnabled": data = await setProductEnabled(params, context); break;
       case "setProductRecommended": data = await setProductRecommended(params, context); break;
       case "deleteProduct": data = await deleteProduct(params, context); break;
-      case "ensureOfficialPackages": data = await ensureOfficialPackages(params, context); break;
+      case "ensureOfficialPackages": data = await ensureOfficialPackages(params, context, formal); break;
+      case "updateFormalPackageAvailability":
+        if (!formalCatalog) return failure("INVALID_ACTION", "不支持的请求类型");
+        data = await updateFormalPackageAvailability(params, context);
+        break;
       case "listCategories": data = await listCategories(params, context); break;
       case "createCategory": data = await createCategory(params, context); break;
       case "updateCategory": data = await updateCategory(params, context); break;
@@ -569,6 +810,8 @@ exports.main = async (event = {}, context = {}) => {
     if (error.isBusinessError) {
       return failure(error.code, error.message);
     }
+    const transactionCode = normalizeTransactionErrorCode(error);
+    if (transactionCode) return failure(transactionCode, "商品操作繁忙，请稍后重试");
     console.error("adminProductApi failed", error);
     return failure("INTERNAL_ERROR", "商品管理服务暂不可用，请稍后重试");
   }

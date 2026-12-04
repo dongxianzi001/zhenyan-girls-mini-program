@@ -10,8 +10,7 @@
   <view wx:elif="{{errorMessage && !plans.length}}" class="plans-state"><empty-state icon="!" title="方案加载失败" description="请检查网络后重新加载" button-text="重新加载" bind:action="loadPlans" /></view>
   <view wx:elif="{{plans.length}}" class="plans-list">
     <view wx:for="{{plans}}" wx:key="_id" class="program-card {{index % 2 ? 'program-card--deep' : ''}}" data-id="{{item._id}}" bindtap="openProduct">
-      <image wx:if="{{item.coverImage}}" class="program-card__image" src="{{item.coverImage}}" mode="aspectFill" />
-      <view wx:else class="program-card__image program-card__image--placeholder"><view class="program-card__halo"></view><view class="program-card__line"></view><view class="program-card__arch"></view></view>
+      <image wx:if="{{item.coverImageUrl}}" class="program-card__image" src="{{item.coverImageUrl}}" mode="aspectFit" />
       <view class="program-card__body">
         <text class="program-card__badge">品牌方案</text><text class="program-card__name">{{item.name}}</text>
         <text wx:if="{{item.displaySubtitle}}" class="program-card__subtitle">{{item.displaySubtitle}}</text><text class="program-card__summary">{{item.packageSummary}}</text>

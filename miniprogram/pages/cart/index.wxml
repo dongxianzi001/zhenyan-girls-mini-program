@@ -2,8 +2,8 @@
   <view wx:if="{{isEmpty}}" class="cart-empty">
     <view class="cart-empty__icon"><view class="cart-basket"></view></view>
     <text class="cart-empty__title">暂无商品</text>
-    <text class="cart-empty__desc">购物车仅用于单品结算，方案支持直接购买</text>
-    <button class="shopping-button" bindtap="goShopping">去商城选购产品</button>
+    <text class="cart-empty__desc">当前可选购套餐，请前往商城直接购买</text>
+    <button class="shopping-button" bindtap="goShopping">去商城选购套餐</button>
   </view>
 
   <view wx:if="{{!isEmpty}}" class="cart-list">
@@ -12,10 +12,10 @@
       <image wx:if="{{item.coverImage}}" class="cart-image" src="{{item.coverImage}}" mode="aspectFill" />
       <view wx:else class="cart-image cart-image--placeholder"><view></view></view>
       <view class="cart-info">
-        <view class="cart-info__head"><text class="cart-name">{{item.name || '商品已失效'}}</text><button class="delete-button" data-id="{{item.productId}}" bindtap="removeItem">删除</button></view>
+        <view class="cart-info__head"><text class="cart-name">{{item.name || '商品已失效'}}</text><button class="delete-button" disabled="{{cartLoading || checkoutLoading}}" data-id="{{item.productId}}" bindtap="removeItem">删除</button></view>
         <text wx:if="{{item.isGroupSale}}" class="cart-subtitle">{{item.packageQuantity}}盒组合装 · 共{{item.quantity * item.packageQuantity}}盒</text><text wx:elif="{{item.subtitle}}" class="cart-subtitle">{{item.subtitle}}</text>
         <text wx:if="{{!item.available}}" class="cart-status">{{item.reasonMessage}}</text>
-        <view class="cart-bottom"><text class="cart-price">¥{{item.priceYuan}}<text wx:if="{{item.isGroupSale}}" class="cart-unit">/{{item.packageUnit}}</text></text><view class="quantity-stepper"><button class="stepper-button" disabled="{{!item.available}}" data-id="{{item.productId}}" data-delta="-1" bindtap="changeQuantity">-</button><text class="quantity-value">{{item.quantity}}{{item.saleUnit}}</text><button class="stepper-button" disabled="{{!item.available}}" data-id="{{item.productId}}" data-delta="1" bindtap="changeQuantity">+</button></view></view>
+        <view class="cart-bottom"><text class="cart-price">¥{{item.priceYuan}}<text wx:if="{{item.isGroupSale}}" class="cart-unit">/{{item.packageUnit}}</text></text><view class="quantity-stepper"><button class="stepper-button" disabled="{{!item.available || cartLoading || checkoutLoading}}" data-id="{{item.productId}}" data-delta="-1" bindtap="changeQuantity">-</button><text class="quantity-value">{{item.quantity}}{{item.saleUnit}}</text><button class="stepper-button" disabled="{{!item.available || cartLoading || checkoutLoading}}" data-id="{{item.productId}}" data-delta="1" bindtap="changeQuantity">+</button></view></view>
       </view>
     </view>
   </view>
@@ -36,6 +36,6 @@
   <view wx:if="{{!isEmpty}}" class="checkout-bar">
     <view class="select-all" bindtap="toggleAll"><view class="selection {{allSelected ? 'selection--checked' : ''}}"><text wx:if="{{allSelected}}">✓</text></view><text>全选</text></view>
     <view class="checkout-total"><text class="checkout-count">已选{{selectedCount}}件</text><text>合计 </text><text class="checkout-price">¥{{goodsAmountYuan}}</text></view>
-    <button class="checkout-button" disabled="{{!selectedCount || checkoutLoading}}" loading="{{checkoutLoading}}" bindtap="checkout">去结算（{{selectedCount}}）</button>
+    <button class="checkout-button" disabled="{{!selectedCount || checkoutLoading || cartLoading}}" loading="{{checkoutLoading}}" bindtap="checkout">{{cartLoading ? '确认商品中' : '去结算（' + selectedCount + '）'}}</button>
   </view>
 </view>

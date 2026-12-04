@@ -1,4 +1,5 @@
 <view class="detail-page">
+  <view class="history-note">历史成员档案按原推荐关系展示，仅供查询。当前身份和业绩以成长中心为准。</view>
   <view wx:if="{{loading}}" class="detail-skeleton"><view></view><view></view></view>
   <empty-state wx:elif="{{error}}" icon="!" title="成员档案加载失败" description="{{error}}" button-text="重新加载" bind:action="retry" />
   <block wx:elif="{{member}}">

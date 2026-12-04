@@ -17,8 +17,8 @@ test("brand navigation exposes the real cart tab", () => {
   assert.ok(app.pages.includes("pages/cart/index"));
 });
 test("homepage requests PACKAGE products", () => assert.match(read("miniprogram/pages/home/index.js"), /productType:\s*"PACKAGE"/));
-test("official principal package is available", () => { assert.equal(principal.priceFen, 999900); assert.ok(principal.name); });
-test("official partner package is available", () => { assert.equal(partner.priceFen, 1999900); assert.ok(partner.name); });
+test("official principal package is available", () => { assert.equal(principal.priceFen, 995000); assert.ok(principal.name); });
+test("official partner package is available", () => { assert.equal(partner.priceFen, 1990000); assert.ok(partner.name); });
 test("PACKAGE products remain blocked from cart", () => assert.match(read("miniprogram/services/cart.js"), /PACKAGE_CART_NOT_ALLOWED/));
 test("SINGLE cart support remains in place", () => assert.match(read("miniprogram/services/cart.js"), /cart\.push\(item\)/));
 test("cart empty state still has a real mall route", () => {

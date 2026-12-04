@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
+    "follow-redirects": "1.16.2",
     "wx-server-sdk": "3.0.1"
   }
 }

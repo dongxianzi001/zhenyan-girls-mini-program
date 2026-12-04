@@ -1,4 +1,5 @@
 .address-list { display: flex; flex-direction: column; min-height: 100vh; padding-bottom: 130rpx; }
+.address-refresh-error { color: #a35b63; font-size: 24rpx; padding: 16rpx 0; text-align: center; }
 .address-skeleton { display: flex; flex-direction: column; gap: 18rpx; }.address-skeleton view { background: linear-gradient(90deg, #edf1ee, #f8f9f6, #edf1ee); border-radius: var(--radius-card); height: 178rpx; }
 .address-card { padding: 28rpx; }
 .address-main { min-width: 0; }

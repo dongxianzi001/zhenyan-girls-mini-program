@@ -103,6 +103,7 @@ function getPerformanceConfig(value, legacyRewardConfig, productType) {
   const teamPerformanceEligible = config.teamPerformanceEligible === undefined ? legacyEligible : config.teamPerformanceEligible === true;
   return {
     teamPerformanceEligible,
+    directRecruitEligible: normalizeProductType(productType) === PRODUCT_TYPE.PACKAGE && config.directRecruitEligible === true,
     agentUpgradeEligible: config.agentUpgradeEligible === undefined ? teamPerformanceEligible : config.agentUpgradeEligible === true
   };
 }
@@ -114,7 +115,8 @@ function isSalesStatus(status) {
 function validatePackageCheckout(items, productMap) {
   const source = Array.isArray(items) ? items : [];
   const packages = source.filter((item) => normalizeProductType(productMap[item.productId] && productMap[item.productId].productType) === PRODUCT_TYPE.PACKAGE);
-  return !packages.length || (source.length === 1 && packages.length === 1 && Number(packages[0].quantity) === 1);
+  return !packages.length || (source.length === 1 && packages.length === 1
+    && Number.isSafeInteger(Number(packages[0].quantity)) && Number(packages[0].quantity) >= 1);
 }
 
 function buildPackageOrderSnapshot(product) {
@@ -147,21 +149,21 @@ const OFFICIAL_PACKAGES = Object.freeze([
     productType: PRODUCT_TYPE.PACKAGE,
     saleMode: SALE_MODE.PLAN,
     packageCode: "PRINCIPAL",
-    priceFen: 999900,
+    priceFen: 995000,
     originalPriceFen: 0,
     packageItems: createPackageItems(15),
     totalBoxes: 75,
     rewardConfig: {
       directEligible: true,
-      rewardBaseFen: 999900,
-      cityEligible: true,
-      cityRegionRewardFen: 2000,
-      cityUmbrellaRewardFen: 2000,
-      provinceEligible: true,
-      provinceRegionRewardFen: 5000,
-      provinceUmbrellaRewardFen: 5000
+      rewardBaseFen: 995000,
+      cityEligible: false,
+      cityRegionRewardFen: 0,
+      cityUmbrellaRewardFen: 0,
+      provinceEligible: false,
+      provinceRegionRewardFen: 0,
+      provinceUmbrellaRewardFen: 0
     },
-    performanceConfig: singlePerformanceConfig(),
+    performanceConfig: Object.assign(singlePerformanceConfig(), { directRecruitEligible: true }),
     enabled: true,
     recommended: true,
     sort: 200
@@ -172,24 +174,40 @@ const OFFICIAL_PACKAGES = Object.freeze([
     productType: PRODUCT_TYPE.PACKAGE,
     saleMode: SALE_MODE.PLAN,
     packageCode: "PARTNER",
-    priceFen: 1999900,
+    priceFen: 1990000,
     originalPriceFen: 0,
     packageItems: createPackageItems(35),
     totalBoxes: 175,
     rewardConfig: {
       directEligible: true,
-      rewardBaseFen: 1999900,
-      cityEligible: true,
-      cityRegionRewardFen: 3000,
-      cityUmbrellaRewardFen: 3000,
-      provinceEligible: true,
-      provinceRegionRewardFen: 6000,
-      provinceUmbrellaRewardFen: 6000
+      rewardBaseFen: 1990000,
+      cityEligible: false,
+      cityRegionRewardFen: 0,
+      cityUmbrellaRewardFen: 0,
+      provinceEligible: false,
+      provinceRegionRewardFen: 0,
+      provinceUmbrellaRewardFen: 0
     },
-    performanceConfig: singlePerformanceConfig(),
+    performanceConfig: Object.assign(singlePerformanceConfig(), { directRecruitEligible: true }),
     enabled: true,
     recommended: true,
     sort: 190
+  },
+  {
+    name: "童颜肌底面膜套餐",
+    subtitle: "10盒/组",
+    productType: PRODUCT_TYPE.PACKAGE,
+    saleMode: SALE_MODE.PLAN,
+    packageCode: "MASK",
+    priceFen: 45000,
+    originalPriceFen: 0,
+    packageItems: [{ name: "童颜肌底面膜", quantity: 10 }],
+    totalBoxes: 10,
+    rewardConfig: Object.assign(singleRewardConfig(), { directEligible: true, rewardBaseFen: 45000 }),
+    performanceConfig: Object.assign(singlePerformanceConfig(), { directRecruitEligible: false }),
+    enabled: true,
+    recommended: true,
+    sort: 180
   }
 ]);
 

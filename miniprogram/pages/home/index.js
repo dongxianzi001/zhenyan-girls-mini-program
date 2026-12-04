@@ -1,5 +1,6 @@
 const productService = require("../../services/product");
 const homeConfigService = require("../../services/home-config");
+const { withTimeout } = require("../../utils/timeout");
 
 const REFRESH_INTERVAL = 30000;
 
@@ -28,7 +29,6 @@ Page({
     homeConfig: homeConfigService.DEFAULT_HOME_CONFIG,
     quickEntries: presentQuickEntries(homeConfigService.DEFAULT_HOME_CONFIG.quickEntries),
     plans: [],
-    featuredProducts: [],
     initialLoading: true,
     errorMessage: ""
   },
@@ -49,9 +49,14 @@ Page({
     if (!silent) this.setData({ initialLoading: true, errorMessage: "" });
     const configRequest = productService.getStorefrontConfig({ refresh: true }).catch(() => productService.DEFAULT_STOREFRONT_CONFIG);
     const homeConfigRequest = homeConfigService.getHomeConfig({ refresh: true });
-    const plansRequest = productService.getProducts({ productType: "PACKAGE", page: 1, pageSize: 50 });
-    const featuredRequest = productService.getRecommendedProducts({ productType: "SINGLE", pageSize: 4 }).catch(() => ({ list: [] }));
-    this.homeLoadPromise = Promise.all([configRequest, homeConfigRequest, plansRequest, featuredRequest]).then(([storefront, homeConfig, plans, featured]) => {
+    const loadPlans = () => withTimeout(productService.getProducts({ productType: "PACKAGE", page: 1, pageSize: 50 }), 12000);
+    // A cold cloud function or brief network interruption should not leave the
+    // storefront empty on the first visit. This request is read-only.
+    const plansRequest = loadPlans().catch((error) => {
+      if (error && ["NETWORK_ERROR", "REQUEST_TIMEOUT"].includes(error.code)) return loadPlans();
+      throw error;
+    });
+    this.homeLoadPromise = Promise.all([configRequest, homeConfigRequest, plansRequest]).then(([storefront, homeConfig, plans]) => {
       if (getApp().globalData) getApp().globalData.storefrontConfig = storefront;
       const tabBar = this.getTabBar && this.getTabBar();
       if (tabBar) tabBar.setData({ storefrontMode: storefront.storefrontMode });
@@ -61,7 +66,6 @@ Page({
         homeConfig,
         quickEntries: presentQuickEntries(homeConfig.quickEntries),
         plans: selectFeaturedPackages(plans.list, homeConfig.featuredPackages),
-        featuredProducts: sortByStorePriority(featured.list),
         initialLoading: false,
         errorMessage: ""
       });
@@ -98,7 +102,7 @@ Page({
     wx.navigateTo({ url: "/pages/product-detail/index?id=" + event.currentTarget.dataset.id });
   },
   openNewProducts() {
-    wx.setStorageSync("BEAUTY_SELECTED_CATEGORY_V1", "SINGLE");
+    wx.setStorageSync("BEAUTY_SELECTED_CATEGORY_V1", "PACKAGE");
     this.openStore();
   },
   openHeroLink() {

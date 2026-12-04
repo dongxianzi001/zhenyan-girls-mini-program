@@ -1,12 +1,32 @@
+const { simulatedWeeklyPostingStatuses } = require("./_shared/v3-weekly-posted-status");
+const { isTestRuntime } = require("./_shared/test-runtime");
 const cloud = require("wx-server-sdk");
 const adminIdentity = require("./adminIdentity");
 const { recordRewardsIfEligible } = require("./_shared/reward-service");
 const { processOrderRewards } = require("./_shared/order-reward-processing");
 const { calculateQuarterSettlementPreview } = require("./_shared/quarter-settlement");
 const { settleRewardLedger, adjustWallet } = require("./_shared/wallet-service");
-const { startWithdrawReview, approveWithdraw, releaseWithdraw, completeWithdraw } = require("./_shared/withdraw-service");
+const { startWithdrawReview, approveWithdraw, releaseWithdraw, completeWithdraw,
+  advanceFormalWithdraw, isFormalWalletRuntime, normalizeAccountInfo } = require("./_shared/withdraw-service");
+const { openBankAccount } = require("./_shared/formal-bank-vault");
 const { approveReplacementInTransaction, participantStatus } = require("./_shared/replacement-service");
 const { runTransactionWithRetry, normalizeTransactionErrorCode } = require("./_shared/transaction-retry");
+const { createSimulatedDirectReward } = require("./_shared/v3-simulated-direct");
+const { recordV3LifetimePerformance } = require("./_shared/v3-lifetime-performance");
+const { previewSimulatedNationalMonth } = require("./_shared/v3-national-simulated-preview");
+const { isFormalNationalPreviewRuntime, previewFormalNationalMonth } = require("./_shared/v3-formal-national-preview");
+const { isFormalOrderRuntime } = require("./_shared/v3-formal-order-runtime");
+const { previewNationalSales } = require("./_shared/v3-national-sales-preview");
+const { postSimulatedNationalMonth } = require("./_shared/v3-national-simulated-post");
+const { validSimulatedNationalRun } = require("./_shared/v3-national-simulated-proof");
+const { createHash } = require("crypto");
+const { runSimulatedWeek } = require("./_shared/v3-weekly-simulated-coordinator");
+const { cutoff } = require("./_shared/v3-receipt-week-fence");
+const { previewSimulatedPeer } = require("./_shared/v3-simulated-peer-preview");
+const { postSimulatedPeer } = require("./_shared/v3-simulated-peer-post");
+const { listV3RewardSources, getV3PromotionResults } = require("./v3-operations-reports");
+const { monthlyWalletSettlement } = require("./_shared/v3-formal-monthly-wallet");
+const { proofRef, storePayoutProof, readPayoutProof } = require("./v3-payout-proof");
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -78,6 +98,119 @@ async function findOne(collection, query) {
   return result.data[0] || null;
 }
 
+async function getFormalWeeklySettlement(input, context) {
+  await assertAdmin(context);
+  const week = text(input.settlementDate);
+  let cutoffAt;
+  try { cutoffAt = cutoff(week); }
+  catch { throw business("INVALID_REQUEST", "请选择有效的周三结算日期"); }
+  const currentPage = page(input.page, 1);
+  if (currentPage > 1000) throw business("INVALID_REQUEST", "页码超出范围");
+  const pageSize = 20;
+  const scope = { domain: "V3", fundDomain: "FORMAL", isTestData: false };
+  const teamQuery = db.collection("v3FormalTeamSources").where({ ...scope, week });
+  let receiptProgress;
+  if (input.includeMarketTasks === true) {
+    const events = db.collection("v3EconomicEvents").where({ ...scope, type: "ORDER_RECEIVED",
+      receivedAt: db.command.gt(new Date(+cutoffAt - 7 * 86400000)).and(db.command.lte(cutoffAt)) });
+    const [count, pageRows, check] = await Promise.all([events.count(), events.orderBy("_id", "asc").skip((currentPage - 1) * pageSize).limit(pageSize).get(),
+      findOne(db.collection("v3FormalSettlementRuns"), { ...scope, _id: "V3_FORMAL_TEAM_WEEK:" + week })]);
+    const rows = await Promise.all(pageRows.data.map(async event => {
+      const [task, source] = await Promise.all([
+        findOne(db.collection("v3EconomicTasks"), { ...scope, _id: "V3_TASK:MARKET_FORMAL:" + event._id }),
+        findOne(db.collection("v3FormalTeamSources"), { ...scope, _id: "V3_FORMAL_TEAM_SOURCE:" + event._id })]);
+      return { orderId: event.orderId, status: source?.walletPostingStatus === "COMPLETE" ? "COMPLETE" :
+        (!task || (task.status !== "DONE" && task.lastErrorCode) || source?.lastPostingErrorCode) ? "FAILED" : "PENDING",
+        reason: !task ? "MISSING_MARKET_TASK" : source?.lastPostingErrorCode || (task.status !== "DONE" && task.lastErrorCode) || "" };
+    }));
+    receiptProgress = { rows, total: count.total, checkedCount: check?.checkedCount || 0, complete: check?.status === "COMPLETE" };
+  }
+  const [run, count, team] = await Promise.all([
+    findOne(db.collection("v3FormalSettlementRuns"), { ...scope, _id: `V3_FORMAL_DIRECT_WEEK:${week}`, settlementDate: week }),
+    teamQuery.count(), teamQuery.orderBy("_id", "asc").skip((currentPage - 1) * pageSize).limit(pageSize).get()
+  ]);
+  const validCount = (value) => Number.isSafeInteger(value) && value >= 0;
+  const invalid = () => business("FORMAL_WEEK_INCONSISTENT", "正式周结记录异常，请核对结算来源");
+  let direct = null;
+  if (run) {
+    const { status, receiptCount, itemCount, totalFen, snapshotVerified, postedNextIndex, postedTotalFen, walletPostingStatus } = run;
+    if (!["PREPARING", "SETTLEMENT_COMPLETE"].includes(status) || ![receiptCount, itemCount, totalFen].every(validCount)) throw invalid();
+    const verified = status === "SETTLEMENT_COMPLETE";
+    if (verified !== snapshotVerified || (verified && (!validCount(postedNextIndex) || postedNextIndex > itemCount
+      || !validCount(postedTotalFen) || postedTotalFen > totalFen
+      || walletPostingStatus !== (postedNextIndex === itemCount ? "COMPLETE" : "PENDING")
+      || (walletPostingStatus === "COMPLETE" && postedTotalFen !== totalFen)))) throw invalid();
+    direct = { status, receiptCount, itemCount, totalFen, postedCount: verified ? postedNextIndex : null,
+      postedTotalFen: verified ? postedTotalFen : null, walletPostingStatus: verified ? walletPostingStatus : null };
+  }
+  const rows = team.data.map(({ _id, eventId, orderId, recipients, walletPostingStatus, postedTotalFen }) => {
+    if (typeof orderId !== "string" || !orderId || eventId !== `ORDER_RECEIVED:${orderId}` || _id !== `V3_FORMAL_TEAM_SOURCE:${eventId}`
+      || !["PENDING", "COMPLETE"].includes(walletPostingStatus) || !Array.isArray(recipients) || recipients.length > 3
+      || !recipients.every((row) => validCount(row?.amountFen))) throw invalid();
+    const totalFen = recipients.reduce((sum, row) => sum + row.amountFen, 0);
+    const complete = walletPostingStatus === "COMPLETE";
+    if (!validCount(totalFen) || (complete && postedTotalFen !== totalFen)) throw invalid();
+    return { orderId, recipientCount: recipients.length, walletPostingStatus, totalFen, postedTotalFen: complete ? postedTotalFen : null };
+  });
+  return { formalWeekly: true, settlementDate: week, cutoffAt: cutoffAt.toISOString(), direct, receiptProgress, team: { rows, pageSize, total: count.total } };
+}
+
+async function listV3SimulatedDirectRewards(input, context) {
+  await assertAdmin(context);
+  const currentPage = page(input.page, 1);
+  const pageSize = Math.min(page(input.pageSize, 20), MAX_PAGE_SIZE);
+  const eventId = text(input.eventId);
+  if (eventId && (!eventId.startsWith("ORDER_RECEIVED:") || eventId.length <= "ORDER_RECEIVED:".length || eventId.length > 200)) {
+    throw business("INVALID_REQUEST", "收货事件标识无效");
+  }
+  const query = { domain: "V3", fundDomain: "TEST_SIMULATION", isTestData: true };
+  if (eventId) query.eventId = eventId;
+  const collection = db.collection("v3SimulatedDirectRewards").where(query);
+  const [count, records] = await Promise.all([
+    collection.count(),
+    collection.orderBy("createdAt", "desc").skip((currentPage - 1) * pageSize).limit(pageSize).get()
+  ]);
+  return { list: records.data.map((row) => ({ _id: row._id, type: row.type, eventId: row.eventId,
+    orderId: row.orderId, beneficiaryMemberId: row.beneficiaryMemberId, amountFen: row.amountFen,
+    settlementDate: row.settlementDate, status: row.status, createdAt: row.createdAt })),
+    eventId, page: currentPage, pageSize, total: count.total, hasMore: currentPage * pageSize < count.total };
+}
+
+async function listV3SimulatedTeamRewards(input, context) {
+  await assertAdmin(context);
+  const eventId = text(input.eventId);
+  if (!eventId.startsWith("ORDER_RECEIVED:") || eventId.length <= "ORDER_RECEIVED:".length || eventId.length > 200) {
+    throw business("INVALID_REQUEST", "收货事件标识无效");
+  }
+  const currentPage = page(input.page, 1);
+  const pageSize = Math.min(page(input.pageSize, 20), MAX_PAGE_SIZE);
+  const collection = db.collection("v3SimulatedTeamRewards").where({ domain: "V3", fundDomain: "TEST_SIMULATION", isTestData: true, eventId });
+  const [count, records] = await Promise.all([
+    collection.count(), collection.orderBy("_id", "asc").skip((currentPage - 1) * pageSize).limit(pageSize).get()
+  ]);
+  return { eventId, list: records.data.map((row) => ({ _id: row._id, type: row.type, eventId: row.eventId,
+    orderId: row.orderId, beneficiaryMemberId: row.beneficiaryMemberId, level: row.level, amountFen: row.amountFen,
+    settlementDate: row.settlementDate, status: row.status })), page: currentPage, pageSize,
+    total: count.total, hasMore: currentPage * pageSize < count.total };
+}
+
+async function listV3SimulatedWeeklyPosted(input, context) {
+  await assertAdmin(context);
+  const settlementDate = text(input.settlementDate);
+  try { cutoff(settlementDate); } catch (_) { throw business("INVALID_SETTLEMENT_DATE", "请选择有效的周三结算日期"); }
+  const currentPage = page(input.page, 1);
+  const pageSize = Math.min(page(input.pageSize, 20), MAX_PAGE_SIZE);
+  const collection = db.collection("v3SimulatedWeeklyPosted").where({ domain: "V3", fundDomain: "TEST_SIMULATION",
+    isTestData: true, status: "SIMULATED_POSTED", settlementDate });
+  const [count, records] = await Promise.all([
+    collection.count(), collection.orderBy("_id", "asc").skip((currentPage - 1) * pageSize).limit(pageSize).get()
+  ]);
+  const statuses = await simulatedWeeklyPostingStatuses(db, records.data);
+  return { list: records.data.map((row, index) => ({ _id: row._id, type: row.type, beneficiaryMemberId: row.beneficiaryMemberId,
+    amountFen: row.amountFen, settlementDate: row.settlementDate, simulationStatus: statuses[index] })), page: currentPage, pageSize,
+    total: count.total, hasMore: currentPage * pageSize < count.total };
+}
+
 async function findAll(collection, query) {
   const list = [];
   let skip = 0;
@@ -135,6 +268,7 @@ async function repairRewardsForOrder(input, context) {
 
 async function retryIncompleteOrderRewards(input, context) {
   const identity = await assertAdmin(context);
+  throw business("LEGACY_REWARD_DISABLED", "旧奖励补算已关闭，历史记录仅供查询");
   const orderId = text(input.orderId);
   if (!orderId) throw business("INVALID_REQUEST", "订单参数无效");
   const before = await findOne(db.collection(ORDERS), { _id: orderId });
@@ -220,6 +354,7 @@ async function getReplacementRecordDetail(input, context) {
 
 async function approveReplacementRecord(input, context) {
   const identity = await assertAdmin(context);
+  throw business("REPLACEMENT_POLICY_UNDECIDED", "人员顶替政策尚未确认，历史记录仅供查询");
   const recordId = text(input.recordId);
   const reviewRemark = text(input.reviewRemark).slice(0, 300);
   if (!recordId) throw business("INVALID_REQUEST", "顶替申请参数无效");
@@ -237,6 +372,7 @@ async function approveReplacementRecord(input, context) {
 
 async function rejectReplacementRecord(input, context) {
   const identity = await assertAdmin(context);
+  throw business("REPLACEMENT_POLICY_UNDECIDED", "人员顶替政策尚未确认，历史记录仅供查询");
   const recordId = text(input.recordId);
   const reviewRemark = text(input.reviewRemark).slice(0, 300);
   if (!recordId || !reviewRemark) throw business("INVALID_REQUEST", "请填写拒绝原因");
@@ -320,7 +456,7 @@ async function exportWithdrawRequests(input, context) {
   const status = withdrawStatus(input.status);
   const rows = await db.collection(WITHDRAW_REQUESTS).where(status ? { status } : {}).orderBy("createdAt", "desc").limit(EXPORT_LIMIT).get();
   const users = await userMap(rows.data.map((item) => item.userId));
-  return { list: rows.data.map((item) => Object.assign({}, item, { user: users[item.userId] || null })), limited: rows.data.length === EXPORT_LIMIT };
+  return { list: rows.data.map((item) => historicalWithdrawView(item, users[item.userId] || null)), limited: rows.data.length === EXPORT_LIMIT };
 }
 
 async function getBusinessAuditTrail(input, context) {
@@ -341,7 +477,7 @@ async function getBusinessAuditTrail(input, context) {
   const walletsByLedger = walletRows.data.reduce((map, item) => { (map[item.sourceId] || (map[item.sourceId] = [])).push(item); return map; }, {});
   const withdrawalsByUser = withdrawRows.data.reduce((map, item) => { (map[item.userId] || (map[item.userId] = [])).push(item); return map; }, {});
   return {
-    order: { _id: order._id, orderNo: order.orderNo || "", status: order.status || "", payAmountFen: Number(order.payAmountFen || order.totalAmountFen || 0), packageName: order.packageName || "", rewardRuleVersion: order.rewardRuleVersion || "" },
+    order: { _id: order._id, orderNo: order.orderNo || "", status: order.status || "", economicDomain: order.economicDomain || "", payAmountFen: Number(order.payAmountFen || order.totalAmountFen || 0), packageName: order.packageName || "", rewardRuleVersion: order.rewardRuleVersion || "" },
     performanceRecord: performanceRecord ? { orderId: performanceRecord.orderId, buyerUserId: performanceRecord.buyerUserId, ancestorUserIds: performanceRecord.ancestorUserIds || [], periodKey: performanceRecord.periodKey || "" } : null,
     trails: ledgers.map((ledger) => ({ ledger, user: users[ledger.userId] || null, walletRecords: walletsByLedger[ledger._id] || [], withdrawals: withdrawalsByUser[ledger.userId] || [] }))
   };
@@ -501,7 +637,7 @@ async function listWithdrawRequests(input, context) {
     collection.orderBy("createdAt", "desc").skip((currentPage - 1) * pageSize).limit(pageSize).get()
   ]);
   const users = await userMap(result.data.map((item) => item.userId));
-  return { list: result.data.map((item) => Object.assign({}, item, { user: users[item.userId] || null })), page: currentPage, pageSize, total: countResult.total };
+  return { list: result.data.map((item) => historicalWithdrawView(item, users[item.userId] || null)), page: currentPage, pageSize, total: countResult.total };
 }
 
 async function getWithdrawRequestDetail(input, context) {
@@ -510,13 +646,11 @@ async function getWithdrawRequestDetail(input, context) {
   if (!withdrawId) throw business("INVALID_REQUEST", "提现申请参数无效");
   const request = await findOne(db.collection(WITHDRAW_REQUESTS), { _id: withdrawId });
   if (!request) throw business("WITHDRAW_NOT_FOUND", "提现申请不存在");
-  const [user, wallet] = await Promise.all([
-    findOne(db.collection(USERS), { _id: request.userId }),
-    findOne(db.collection(WALLETS), { userId: request.userId })
-  ]);
+  const user = await findOne(db.collection(USERS), { _id: request.userId });
   const ids = (request.walletRecordIds || []).filter(Boolean);
   const records = ids.length ? await db.collection(WALLET_RECORDS).where({ _id: command.in(ids) }).limit(MAX_PAGE_SIZE).get() : { data: [] };
-  return { request, user: safeUser(user), wallet: wallet || null, walletRecords: records.data };
+  const walletRecords = records.data.map(({ recordType, amountFen, createdAt }) => ({ recordType, amountFen, createdAt }));
+  return { request: historicalWithdrawView(request), user: safeUser(user), walletRecords };
 }
 
 async function reviewWithdraw(input, context) {
@@ -575,6 +709,119 @@ async function markWithdrawalPaid(input, context) {
   });
   console.log("[admin-withdraw]", JSON.stringify({ action: "markPaid", created: result.created, operatorType: identity.uid ? "uid" : "openid", timestamp: new Date().toISOString() }));
   return result;
+}
+
+const FORMAL_WITHDRAW_REQUESTS = "v3FormalWithdrawRequests";
+const FORMAL_WITHDRAW_SCOPE = { domain: "V3", fundDomain: "FORMAL", isTestData: false };
+const FORMAL_WITHDRAW_ACTIONS = new Map([
+  ["startWithdrawReview", "UNDER_REVIEW"], ["approveWithdraw", "APPROVED"], ["rejectWithdraw", "REJECTED"],
+  ["startWithdrawPayment", "PAYING"], ["markWithdrawPaid", "PAID"], ["markWithdrawPaymentFailed", "PAYMENT_FAILED"],
+  ["returnUnpaidWithdrawal", "RETURNED"]
+]);
+
+function historicalWithdrawView(row, user) {
+  const account = row.accountInfoSnapshot || {};
+  const tail = text(account.bankCardNo || account.account).replace(/\D/g, "").slice(-4);
+  return { _id: row._id, status: row.status, amountFen: row.amountFen, createdAt: row.createdAt,
+    applicationRemark: row.applicationRemark, auditRemark: row.auditRemark, externalPaidAt: row.externalPaidAt,
+    externalPaymentMethod: row.externalPaymentMethod, user,
+    accountInfoSnapshot: { payeeName: account.payeeName || account.realName, bankName: account.bankName,
+      bankCardNo: tail ? `**** ${tail}` : "", phone: maskPhone(account.phone) } };
+}
+
+function formalWithdrawOperator(identity) {
+  const kind = identity.uid ? "uid" : "openid";
+  const id = identity.uid || identity.openId;
+  if (!id) throw business("ADMIN_FORBIDDEN", "当前账号没有管理权限");
+  return `${kind}:${createHash("sha256").update(id).digest("hex")}`;
+}
+
+function paymentAccount(row) {
+  return row.accountInfoEncrypted
+    ? normalizeAccountInfo(openBankAccount(row.accountInfoEncrypted, ["withdraw", row.userId, row._id]))
+    : row.accountInfoSnapshot || {};
+}
+
+function formalWithdrawView(row, { detail = false, revealCard = false } = {}) {
+  const deadline = require("./withdraw-deadline").withdrawalDeadline(row.createdAt);
+  const finished = row.status === "PAID" ? row.externalPaidAt : ["REJECTED","RETURNED"].includes(row.status) ? row.updatedAt : null;
+  const deadlineStatus = !deadline ? "日历待核对" : (finished || new Date()) > deadline ? "已超期" : finished ? "期内办结" : "处理中";
+  const account = revealCard ? paymentAccount(row) : row.accountInfoSnapshot || {};
+  const last4 = text(account.bankCardNo).slice(-4);
+  return {
+    _id: row._id, amountFen: row.amountFen, status: row.status, createdAt: row.createdAt, deadline, deadlineStatus,
+    ...(detail ? { auditRemark: row.auditRemark, applicationRemark: row.applicationRemark,
+      externalPaidAt: row.externalPaidAt, externalPaymentMethod: row.externalPaymentMethod,
+      externalPaymentReference: row.externalPaymentReference, externalPaidAmountFen: row.externalPaidAmountFen,
+      evidenceRef: proofRef(row) ? undefined : row.evidenceRef, hasProofImage: Boolean(proofRef(row)) } : {}),
+    accountInfoSnapshot: { payeeName: account.payeeName, bankName: account.bankName, bankBranch: account.bankBranch,
+      bankCardNo: revealCard ? account.bankCardNo : last4 ? `**** ${last4}` : "",
+      phone: maskPhone(account.phone) }
+  };
+}
+
+async function handleFormalWithdraw(input, context) {
+  const identity = await assertAdmin(context);
+  const requests = db.collection(FORMAL_WITHDRAW_REQUESTS);
+  if (input.action === "listWithdrawRequests") {
+    const status = text(input.status).toUpperCase();
+    if (status && !["PENDING", "UNDER_REVIEW", "APPROVED", "PAYING", "REJECTED", "PAID", "PAYMENT_FAILED", "RETURNED"].includes(status)) {
+      throw business("INVALID_WITHDRAW_STATUS", "提现状态无效");
+    }
+    const currentPage = page(input.page, 1);
+    const pageSize = Math.min(page(input.pageSize, 20), MAX_PAGE_SIZE);
+    const scope = status ? { ...FORMAL_WITHDRAW_SCOPE, status } : FORMAL_WITHDRAW_SCOPE;
+    const [count, result] = await Promise.all([
+      requests.where(scope).count(), requests.where(scope).orderBy("createdAt", "desc").orderBy("_id", "desc")
+        .skip((currentPage - 1) * pageSize).limit(pageSize).get()
+    ]);
+    const users = await userMap(result.data.map((row) => row.userId));
+    return { formalMode: true, list: result.data.map((row) => ({ ...formalWithdrawView(row), user: users[row.userId] || null })),
+      page: currentPage, pageSize, total: count.total };
+  }
+  const withdrawId = text(input.withdrawId);
+  const row = await findOne(requests, { ...FORMAL_WITHDRAW_SCOPE, _id: withdrawId });
+  if (!row) throw business("WITHDRAW_NOT_FOUND", "提现申请不存在");
+  const operator = formalWithdrawOperator(identity);
+  const canRegisterPayment = ["PAYING", "PAYMENT_FAILED"].includes(row.status) && row.payingBy === operator;
+  if (input.action === "getWithdrawPayoutProof") return readPayoutProof(cloud, row);
+  if (input.action === "getWithdrawRequestDetail") {
+    const related = { ...FORMAL_WITHDRAW_SCOPE, requestId: row._id, userId: row.userId, memberId: row.memberId, walletId: row.walletId };
+    const [user, entries, audit] = await Promise.all([
+      findOne(db.collection(USERS), { _id: row.userId }),
+      db.collection("v3FormalWalletEntries").where(related).orderBy("createdAt", "asc").limit(5).get(),
+      db.collection("v3FormalWithdrawAudit").where(related).orderBy("createdAt", "asc").limit(8).get()
+    ]);
+    return { formalMode: true, canRegisterPayment, request: formalWithdrawView(row, { detail: true, revealCard: canRegisterPayment && row.status === "PAYING" }), user: safeUser(user),
+      walletRecords: entries.data.map((entry) => ({
+        _id: entry._id, recordType: entry.type, amountFen: entry.amountFen, createdAt: entry.createdAt
+      })),
+      audit: audit.data.map((entry) => ({
+        _id: entry._id, fromStatus: entry.fromStatus, toStatus: entry.toStatus, operator: maskIdentifier(entry.operator),
+        remark: entry.remark, bankResultRef: entry.bankResultRef, createdAt: entry.createdAt
+      })) };
+  }
+  const status = FORMAL_WITHDRAW_ACTIONS.get(input.action);
+  if (status === "PAYING" && row.accountInfoEncrypted) paymentAccount(row);
+  if (["PAID", "PAYMENT_FAILED"].includes(status) && row.payingBy !== operator) {
+    throw business("V3_FORMAL_PAYMENT_OPERATOR_MISMATCH", "请由登记打款中的管理员记录打款结果");
+  }
+  let evidenceRef = input.evidenceRef;
+  if (status === "PAID" && input.proofImageBase64) {
+    const paidAt = new Date(input.externalPaidAt || "");
+    if (input.externalPaidAmountFen !== row.amountFen || !text(input.externalPaymentReference) || !text(input.paymentMethod)
+      || !(row.payingAt instanceof Date) || !Number.isFinite(paidAt.getTime()) || paidAt < row.payingAt || paidAt > new Date()) {
+      throw business("INVALID_PAYMENT_EVIDENCE", "打款时间、金额或流水号不符，请核对银行回单");
+    }
+    evidenceRef = await storePayoutProof(cloud, row, input.proofImageBase64, input.proofMimeType);
+  } else if (status === "PAID" && text(evidenceRef).startsWith("ENCRYPTED_WX_FILE:")) {
+    throw business("INVALID_PAYMENT_EVIDENCE", "请通过打款凭证上传入口提供回单");
+  }
+  return advanceFormalWithdraw({ db, withdrawId, status, operator, remark: input.auditRemark, paymentInfo: {
+    externalPaidAt: input.externalPaidAt, paymentMethod: input.paymentMethod,
+    externalPaymentReference: input.externalPaymentReference, externalPaidAmountFen: input.externalPaidAmountFen, evidenceRef,
+    bankResultRef: input.bankResultRef, bankResult: input.bankResult
+  } });
 }
 
 async function listRegionAgents(input, context) {
@@ -797,8 +1044,155 @@ async function deactivateRegionAgent(input, context) {
 }
 
 exports.main = async (event = {}, context = {}) => {
+  const test = isTestRuntime(process.env, context);
+  const formalWallet = isFormalWalletRuntime(process.env, context);
+  const formalNational = isFormalNationalPreviewRuntime(process.env, context);
+  const formalWeekly = process.env.V3_FORMAL_ADMIN_RELEASE === "enabled" && isFormalOrderRuntime(process.env, context);
+  if (!test && !formalWallet && !formalNational && !formalWeekly) return failure("TEST_ENVIRONMENT_REQUIRED", "当前环境未启用奖励服务");
   try {
     const input = params(event);
+    if (formalWeekly && ["financeDetail", "financeOverview", "financeMonthlyReport", "financeReceipts", "financeWalletEntries"].includes(input.action)) {
+      await assertAdmin(context);
+      return success(await require("./finance").readFinance(db, input));
+    }
+    if (formalWeekly && ["previewMonthlyWalletSettlement", "postMonthlyWalletSettlement"].includes(input.action)) {
+      const identity = await assertAdmin(context);
+      return success(await monthlyWalletSettlement({ db, runtimeContext: context, operator: formalWithdrawOperator(identity),
+        month: input.month, kind: input.kind, post: input.action === "postMonthlyWalletSettlement", expectedDigest: input.digest }));
+    }
+    if ((formalWeekly || test) && ["listV3RewardSources", "getV3PromotionResults"].includes(input.action)) {
+      await assertAdmin(context);
+      const currentPage = page(input.page, 1);
+      if (currentPage > 1000) return failure("INVALID_REQUEST", "页码超出范围");
+      const read = input.action === "listV3RewardSources" ? listV3RewardSources : getV3PromotionResults;
+      return success(await read(db, { ...input, page: currentPage }, formalWeekly));
+    }
+    if (formalWeekly && input.action === "getFormalWeeklySettlement") return success(await getFormalWeeklySettlement(input, context));
+    if (formalNational) {
+      if (["previewFormalNationalMonth", "prepareFormalNationalSources"].includes(input.action)) {
+        await assertAdmin(context);
+        const month = text(input.month);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return failure("INVALID_REQUEST", "请选择有效的收货月份");
+        const paged = input.sourcePage != null;
+        if (paged && (!Number.isSafeInteger(input.sourcePage) || input.sourcePage < 1 || input.sourcePage > Number.MAX_SAFE_INTEGER / 20)) return failure("INVALID_REQUEST", "订单来源页码无效");
+        const preview = await previewFormalNationalMonth({ db, month, runtimeContext: context, prepare:input.action === "prepareFormalNationalSources", includeSources: input.includeSources === true });
+        if (paged && Array.isArray(preview.sources)) {
+          const rows = input.memberId ? preview.sources.filter(row => row.marketMemberIds.includes(input.memberId)) : preview.sources;
+          preview.sourceTotal = rows.length;
+          preview.sources = rows.slice((input.sourcePage - 1) * 20, input.sourcePage * 20);
+        }
+        return success(preview);
+      }
+      if (input.action === "listRewardLedgers") {
+        return success({ ...(await listRewardLedgers(input, context)), formalNationalEnabled: true });
+      }
+      if (input.action === "getRewardLedgerDetail") return success(await getRewardLedgerDetail(input, context));
+      if (input.action === "exportRewardLedgers") return success(await exportRewardLedgers(input, context));
+    }
+    if ((formalWallet || formalWeekly) && (input.scope === "HISTORY" || (!formalWallet && input.scope === undefined))) {
+      if (input.action === "listWithdrawRequests") return success(await listWithdrawRequests(input, context));
+      if (input.action === "exportWithdrawRequests") return success(await exportWithdrawRequests(input, context));
+      if (input.action === "getWithdrawRequestDetail") return success(await getWithdrawRequestDetail(input, context));
+    }
+    if (formalWallet) {
+      if (input.scope !== "HISTORY" && (input.action === "listWithdrawRequests" || input.action === "getWithdrawRequestDetail" || input.action === "getWithdrawPayoutProof"
+        || FORMAL_WITHDRAW_ACTIONS.has(input.action))) {
+        return success(await handleFormalWithdraw(input, context));
+      }
+      return failure("INVALID_REQUEST", "不支持的请求类型");
+    }
+    if (!test) return failure("INVALID_REQUEST", "不支持的请求类型");
+    if (input.action === "processV3SimulatedWeek") {
+      await assertAdmin(context);
+      try {
+        const settlementDate = text(input.settlementDate);
+        const result = await runSimulatedWeek({ db, settlementDate, runtimeContext: context, maxItems: 10 });
+        return success(Object.assign({ settlementDate }, result));
+      } catch (error) {
+        const code = String(error && error.code || "");
+        if (/^(V3_[A-Z0-9_]+|WEEKLY_CUTOFF_BOUNDARY_UNDECIDED)$/.test(code)) return failure(code, "模拟周结未完成，请核对处理条件和来源");
+        throw error;
+      }
+    }
+    if (input.action === "processV3LifetimePerformance") {
+      await assertAdmin(context);
+      try {
+        return success(await recordV3LifetimePerformance({ db, eventId: text(input.eventId), runtimeContext: context }));
+      } catch (error) {
+        const messages = { V3_L_SOURCE_INVALID: "收货业绩来源异常", V3_L_SOURCE_INCONSISTENT: "业绩来源记录不一致",
+          V3_L_ELIGIBILITY_UNCONFIRMED: "商品业绩资格或金额尚未确认", V3_L_MEMBER_INVALID: "会员业绩身份凭证异常", V3_L_AMOUNT_OVERFLOW: "累计业绩超出安全范围" };
+        if (messages[error.code]) return failure(error.code, messages[error.code]);
+        throw error;
+      }
+    }
+    if (input.action === "previewV3NationalSales") {
+      await assertAdmin(context);
+      try { return success(await previewNationalSales({ db, month: text(input.month), runtimeContext: context })); }
+      catch (error) {
+        if (/^V3_[A-Z0-9_]+$/.test(String(error && error.code || ""))) return failure(error.code, "全国销售来源预览未就绪，请核对月份、来源及月度屏障");
+        throw error;
+      }
+    }
+    if (input.action === "previewV3NationalSimulation") {
+      await assertAdmin(context);
+      try { return success(await previewSimulatedNationalMonth({ db, month: text(input.month), runtimeContext: context, includeSources: input.includeSources === true })); }
+      catch (error) {
+        if (/^(V3_[A-Z0-9_]+|WEEKLY_CUTOFF_BOUNDARY_UNDECIDED)$/.test(String(error && error.code || ""))) {
+          return failure(error.code, "全国分红模拟预览未就绪，请核对月份、来源及月度屏障");
+        }
+        throw error;
+      }
+    }
+    if (input.action === "postV3NationalSimulation" || input.action === "getV3NationalSimulation") {
+      await assertAdmin(context);
+      try {
+        const month = text(input.month);
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return failure("V3_N_MONTH_INVALID", "请选择有效月份");
+        if (input.action === "postV3NationalSimulation") return success(await postSimulatedNationalMonth({ db, month, runtimeContext: context }));
+        const records = await db.collection("v3SimulatedNationalRuns").where({ _id: `V3_SIM_NATIONAL:${month}` }).limit(1).get();
+        const record = records.data[0];
+        if (record && !validSimulatedNationalRun(record, month)) return failure("V3_N_POST_INCONSISTENT", "全国分红模拟记录异常");
+        return success({ result: record ? record.result : null });
+      } catch (error) {
+        if (/^V3_[A-Z0-9_]+$/.test(String(error && error.code || ""))) return failure(error.code, "全国分红模拟记录未就绪，请核对来源和月份屏障");
+        throw error;
+      }
+    }
+    if (input.action === "listV3SimulatedDirectRewards") return success(await listV3SimulatedDirectRewards(input, context));
+    if (input.action === "listV3SimulatedTeamRewards") return success(await listV3SimulatedTeamRewards(input, context));
+    if (input.action === "listV3SimulatedWeeklyPosted") return success(await listV3SimulatedWeeklyPosted(input, context));
+    if (input.action === "previewV3SimulatedPeer") {
+      await assertAdmin(context);
+      try { return success(await previewSimulatedPeer({ db, postedId: text(input.postedId), runtimeContext: context })); }
+      catch (error) {
+        if (/^V3_[A-Z0-9_]+$/.test(String(error && error.code || ""))) return failure(error.code, "模拟平级奖预览未就绪，请核对来源、等级及授级时间");
+        throw error;
+      }
+    }
+    if (input.action === "postV3SimulatedPeer") {
+      await assertAdmin(context);
+      try { return success(await postSimulatedPeer({ db, postedId: text(input.postedId), runtimeContext: context })); }
+      catch (error) {
+        if (/^V3_[A-Z0-9_]+$/.test(String(error && error.code || ""))) return failure(error.code, "模拟平级奖处理未完成，请核对来源、等级及授级时间");
+        throw error;
+      }
+    }
+    if (input.action === "processV3SimulatedDirect") {
+      await assertAdmin(context);
+      try {
+        return success(await createSimulatedDirectReward({ db, eventId: text(input.eventId), runtimeContext: context }));
+      } catch (error) {
+        const messages = {
+          V3_DIRECT_SOURCE_INVALID: "收货来源无效或不属于V3",
+          V3_DIRECT_ELIGIBILITY_UNCONFIRMED: "订单计奖资格或金额尚未确认",
+          V3_DIRECT_SOURCE_INCONSISTENT: "模拟奖励来源记录不一致",
+          V3_DIRECT_BENEFICIARY_INVALID: "推荐人V3身份凭证异常",
+          WEEKLY_CUTOFF_BOUNDARY_UNDECIDED: "订单处于待确认的周结截止时点"
+        };
+        if (messages[error.code]) return failure(error.code, messages[error.code]);
+        throw error;
+      }
+    }
     if (input.action === "repairRewardsForOrder") return success(await repairRewardsForOrder(input, context));
     if (input.action === "retryIncompleteOrderRewards") return success(await retryIncompleteOrderRewards(input, context));
     if (input.action === "listRewardLedgers") return success(await listRewardLedgers(input, context));
@@ -813,19 +1207,20 @@ exports.main = async (event = {}, context = {}) => {
     if (input.action === "adjustWallet") return success(await adjustUserWallet(input, context));
     if (input.action === "listWithdrawRequests") return success(await listWithdrawRequests(input, context));
     if (input.action === "getWithdrawRequestDetail") return success(await getWithdrawRequestDetail(input, context));
-    if (input.action === "startWithdrawReview") return success(await reviewWithdraw(input, context));
-    if (input.action === "approveWithdraw") return success(await approveWithdrawal(input, context));
-    if (input.action === "rejectWithdraw") return success(await rejectWithdrawal(input, context));
-    if (input.action === "markWithdrawPaid") return success(await markWithdrawalPaid(input, context));
+    if (FORMAL_WITHDRAW_ACTIONS.has(input.action)) {
+      return failure("WITHDRAW_SOURCE_UNVERIFIED", "历史结算申请仅供查询，V3提现尚未开放");
+    }
     if (input.action === "listRegionAgents") return success(await listRegionAgents(input, context));
     if (input.action === "listQuarterSettlementPeriods") return success(await listQuarterSettlementPeriods(input, context));
     if (input.action === "previewQuarterSettlement") return success(await previewQuarterSettlement(input, context));
     if (input.action === "listQuarterSettlements") return success(await listQuarterSettlements(input, context));
     if (input.action === "getQuarterSettlementDetail") return success(await getQuarterSettlementDetail(input, context));
-    if (input.action === "generateQuarterSettlement") return success(await generateQuarterSettlement(input, context));
-    if (input.action === "cancelQuarterSettlement") return success(await cancelQuarterSettlement(input, context));
-    if (input.action === "assignRegionAgent") return success(await assignRegionAgent(input, context));
-    if (input.action === "deactivateRegionAgent") return success(await deactivateRegionAgent(input, context));
+    if (input.action === "generateQuarterSettlement") return failure("LEGACY_REWARD_DISABLED", "旧季度奖励已停用");
+    if (input.action === "cancelQuarterSettlement") return failure("LEGACY_REWARD_DISABLED", "旧季度结算仅供查询");
+    if (["assignRegionAgent", "deactivateRegionAgent"].includes(input.action)) {
+      await assertAdmin(context);
+      return failure("LEGACY_REGION_READ_ONLY", "历史区域负责人仅供查询");
+    }
     if (input.action === "listReplacementRecords") return success(await listReplacementRecords(input, context));
     if (input.action === "getReplacementRecordDetail") return success(await getReplacementRecordDetail(input, context));
     if (input.action === "approveReplacementRecord") return success(await approveReplacementRecord(input, context));
@@ -833,9 +1228,24 @@ exports.main = async (event = {}, context = {}) => {
     return failure("INVALID_REQUEST", "不支持的请求类型");
   } catch (error) {
     if (error.isBusinessError) return failure(error.code, error.message);
+    if (formalWeekly && ["previewMonthlyWalletSettlement", "postMonthlyWalletSettlement"].includes(params(event).action)) {
+      const messages = {
+        V3_MONTH_NOT_ENDED: "该自然月尚未结束，月末封账后才能核对结算。",
+        V3_MONTH_NOT_CLOSED: "该月份尚未完成收货封账，暂不能生成结算单。",
+        V3_MONTH_SOURCES_BLOCKED: "本期有待核对来源，请重新查看月结明细。",
+        V3_MONTH_SNAPSHOT_CHANGED: "月结来源已变化，请核对原账期及已入账记录。",
+        V3_MONTH_APPROVAL_REQUIRED: "本次确认与可执行的结算单不符，请重新核对明细。",
+        V3_MONTH_CREDIT_CONFLICT: "结算凭据与钱包记录不一致，请核对原始来源。"
+      };
+      if (Object.hasOwn(messages, error.code)) return failure(error.code, messages[error.code]);
+    }
     const transactionCode = normalizeTransactionErrorCode(error);
     if (transactionCode) return failure(transactionCode, "数据库事务繁忙，请稍后重试");
-    console.error("adminRewardApi failed", error && error.message);
+    if (formalNational && /^V3_(FORMAL_N|FORMAL_MONTH|GRADE|MARKET|N_MONTH|N_AMOUNT|N_LEVEL)/.test(error?.code || "")) {
+      return failure(error.code, "正式全国双池预览暂不可用，请核对月度关账、等级和订单来源");
+    }
+    if (formalWallet || formalNational || formalWeekly) console.error("adminRewardApi formal request failed");
+    else console.error("adminRewardApi failed", error && error.message);
     return failure("INTERNAL_ERROR", "奖励服务暂时不可用，请稍后重试");
   }
 };

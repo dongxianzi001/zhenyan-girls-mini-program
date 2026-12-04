@@ -33,10 +33,14 @@ async function findClaim(transaction, id) {
   return result.data[0] || null;
 }
 
-async function claimTransactionNo(transaction, db, { transactionNo, orderId, orderNo }) {
+async function claimTransactionNo(transaction, db, { transactionNo, orderId, orderNo, formal = false }) {
   const normalized = normalizeThirdPartyTransactionNo(transactionNo);
   const _id = claimId(normalized);
   const existing = await findClaim(transaction, _id);
+  if (existing && (formal ? existing.fundDomain !== "FORMAL" || existing.isTestData !== false
+    : existing.fundDomain === "FORMAL" || existing.isTestData === false)) {
+    throw businessError("THIRD_PARTY_TRANSACTION_CONFLICT", "该第三方交易单号属于其他资金域");
+  }
   if (existing && existing.status === "ACTIVE" && existing.orderId !== orderId) {
     throw businessError("THIRD_PARTY_TRANSACTION_CONFLICT", "该第三方交易单号已关联其他订单，请核对后重新提交。");
   }
@@ -48,6 +52,7 @@ async function claimTransactionNo(transaction, db, { transactionNo, orderId, ord
   const history = Array.isArray(existing && existing.history) ? existing.history.slice(-19) : [];
   history.push(historyEntry("CLAIMED", orderId, now));
   const data = {
+    ...(formal ? { domain: "V3", fundDomain: "FORMAL", isTestData: false } : {}),
     normalizedTransactionNo: normalized,
     status: "ACTIVE",
     orderId,
@@ -66,16 +71,21 @@ async function claimTransactionNo(transaction, db, { transactionNo, orderId, ord
   return { normalized, claim: Object.assign({ _id, createdAt: now }, data), alreadyClaimed: false };
 }
 
-async function releaseTransactionNo(transaction, db, { transactionNo, orderId, reason }) {
+async function releaseTransactionNo(transaction, db, { transactionNo, orderId, orderNo, reason, formal = false }) {
   const raw = String(transactionNo || "").trim();
   if (!raw) return { released: false };
   const normalized = normalizeThirdPartyTransactionNo(raw);
   const existing = await findClaim(transaction, claimId(normalized));
+  if (formal && (!existing || existing.domain !== "V3" || existing.fundDomain !== "FORMAL" || existing.isTestData !== false
+    || existing.normalizedTransactionNo !== normalized || existing.orderNo !== orderNo
+    || existing.status !== "ACTIVE" || existing.orderId !== orderId)) {
+    throw businessError("THIRD_PARTY_TRANSACTION_CONFLICT", "正式交易单号归属异常，请核对后重试");
+  }
   if (!existing || existing.status !== "ACTIVE" || existing.orderId !== orderId) return { released: false };
   const now = db.serverDate();
   const history = Array.isArray(existing.history) ? existing.history.slice(-19) : [];
   history.push(historyEntry("RELEASED", orderId, now, reason));
-  await transaction.collection(CLAIMS).doc(existing._id).update({
+  const updated = await transaction.collection(CLAIMS).doc(existing._id).update({
     data: {
       status: "RELEASED",
       releasedAt: now,
@@ -84,6 +94,9 @@ async function releaseTransactionNo(transaction, db, { transactionNo, orderId, r
       updatedAt: now
     }
   });
+  if (formal && updated?.stats?.updated !== 1) {
+    throw businessError("THIRD_PARTY_TRANSACTION_CONFLICT", "正式交易单号状态已变化，请刷新后重试");
+  }
   return { released: true };
 }
 

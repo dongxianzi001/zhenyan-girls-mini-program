@@ -10,6 +10,7 @@ function callAdminProductApi(action, data) {
     if (!result.success) {
       const error = new Error(result.message || "商品管理服务暂不可用");
       error.code = result.code || "INTERNAL_ERROR";
+      error.adminBusinessError = true;
       throw error;
     }
     return result.data;
@@ -37,8 +38,8 @@ function createProduct(product) {
   return callAdminProductApi("createProduct", { product });
 }
 
-function updateProduct(productId, product) {
-  return callAdminProductApi("updateProduct", { productId, product });
+function updateProduct(productId, product, expectedStock, expectedPackageItems) {
+  return callAdminProductApi("updateProduct", { productId, product, expectedStock, expectedPackageItems });
 }
 
 function setProductEnabled(productId, enabled) {

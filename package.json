@@ -6,12 +6,18 @@
     "check:cloud-shared": "node scripts/sync-cloud-shared.js --check",
     "deploy:test-cloudfunctions": "node scripts/deploy-test-cloudfunctions.js",
     "miniprogram:prepare-review": "node scripts/set-miniprogram-build-target.js production-review",
+    "miniprogram:prepare-release": "node scripts/set-miniprogram-build-target.js production-release",
     "miniprogram:restore-development": "node scripts/set-miniprogram-build-target.js development",
-    "pretest": "npm run sync:cloud-shared && npm run check:cloud-shared",
-    "test": "npm run test:order-state && npm run test:payment-declaration && npm run test:refund-rejection && npm run test:referral && npm run test:wechat-identity && npm run test:manual-invite && npm run test:first-user-bootstrap && npm run test:receipt-client && npm run test:agent && npm run test:rewards && npm run test:reward-matrix && npm run test:storefront && npm run test:storefront-mode && npm run test:miniprogram-ui-fixes && npm run test:miniprogram-build-target && npm run test:cart && npm run test:home-config && npm run test:plan-conversion && npm run test:replacement && npm run test:replacement-approval && npm run test:preproduction-security && npm run test:environment-isolation && npm run test:admin-settings && npm run test:test-environment-initializer && npm run test:settlement-test-reward && npm run test:replacement-test-scenario && npm run test:inactive-traversal && npm run test:identity-upgrade && npm run test:admin-settlement-test-tool && npm run test:test-cloud-deploy && npm run test:business-center && npm run test:settlement-ui && npm run test:pre-release-p2",
+    "pretest:legacy": "npm run check:cloud-shared",
+    "pretest:v3": "npm run check:cloud-shared",
+    "test": "npm run test:v3",
+    "test:legacy": "npm run test:order-state && npm run test:payment-declaration && npm run test:refund-rejection && npm run test:referral && npm run test:wechat-identity && npm run test:manual-invite && npm run test:first-user-bootstrap && npm run test:receipt-client && npm run test:agent && npm run test:rewards && npm run test:reward-matrix && npm run test:storefront && npm run test:storefront-mode && npm run test:miniprogram-ui-fixes && npm run test:miniprogram-build-target && npm run test:cart && npm run test:home-config && npm run test:plan-conversion && npm run test:replacement && npm run test:replacement-approval && npm run test:preproduction-security && npm run test:environment-isolation && npm run test:admin-settings && npm run test:test-environment-initializer && npm run test:settlement-test-reward && npm run test:replacement-test-scenario && npm run test:inactive-traversal && npm run test:identity-upgrade && npm run test:admin-settlement-test-tool && npm run test:test-cloud-deploy && npm run test:business-center && npm run test:settlement-ui && npm run test:pre-release-p2",
     "test:order-state": "node tests/order-state/run.js",
-    "test:payment-declaration": "node tests/payment-declaration/run.js",
-    "test:refund-rejection": "node tests/refund-rejection/run.js",
+    "test:v3": "node tests/v3-p0-safety/run.js && node tests/v3-member-bootstrap/run.js && node tests/v3-referral-api/run.js && node tests/v3-team-dashboard/run.js && node tests/v3-referral-candidate/run.js && node tests/v3-referral-binding/run.js && node tests/v3-payment-referral/run.js && node tests/v3-order-domain/run.js && npm run test:order-state && npm run test:payment-declaration && npm run test:refund-rejection && node tests/v3-auto-receipt/run.js && node tests/v3-economic-flow/run.js && node tests/v3-monthly-promotion/run.js && node tests/v3-monthly-promotion/full-empty-flow.js && node tests/v3-weekly-simulated-full-flow/run.js && node tests/v3-peer-eligibility/real-weekly-flow.js && node tests/v3-national-dividend/run.js && node tests/profile-refresh/contact-privacy.js && npm run test:v3-delivery",
+    "test:v3-delivery": "node tests/v3-admin-session/run.js && node tests/miniprogram-build-target/run.js && node tests/v3-cloud-options/run.js && node tests/v3-package-only/catalog.js && npm run test:cart && npm run test:storefront-mode && npm run test:miniprogram-ui-fixes && node tests/v3-package-only/admin-product-domain.js && node tests/v3-package-only/product-editor-stock.js && node tests/v3-order-domain/admin-dashboard-domain.js && node tests/v3-order-domain/admin-list-race.js && node tests/v3-order-domain/pending-pagination.js && node tests/receipt-client/run.js && node tests/receipt-client/address-create-idempotency.js && node tests/v3-member/run.js && node tests/v3-test-runtime/run.js && node tests/v3-agent-admin/run.js && node tests/v3-agent-admin/detail-route-race.js && node tests/home-config/formal-editor.js && node tests/v3-weekly-simulated-coordinator/admin-list.js && node tests/v3-wallet-history/simulated-rewards.js && node tests/v3-wallet-history/client-domain.js && node tests/v3-wallet-history/page-environment.js && node tests/v3-wallet-history/run.js && node tests/v3-wallet-history/admin-rewards-race.js && node tests/v3-wallet-history/admin-requests-race.js && node tests/v3-wallet-history/mine.js && node tests/v3-formal-settlement-link/run.js && node tests/v3-formal-settlement-link/team-source.js && node tests/v3-formal-settlement-link/admin-weekly.js && node tests/v3-formal-settlement-link/national-preview.js && node tests/v3-national-dividend/admin-preview.js && node tests/v3-national-dividend/simulated-post.js && node tests/v3-formal-settlement-link/probe.js && node tests/v3-withdraw-confirmed-minimum/admin-workflow.js && node tests/settlement-ui/run.js && node tests/settlement-ui/withdraw-load.js && node tests/settlement-ui/rewards-timeout.js && node tests/pre-release-p2/run.js",
+    "test:payment-declaration": "node tests/payment-declaration/run.js && node tests/v3-package-only/payment-submitted-recovery.js && node tests/v3-package-only/payment-uncertain.js",
+    "test:refund-rejection": "node tests/refund-rejection/v3-readonly.js",
+    "test:refund-rejection:legacy": "node tests/refund-rejection/run.js",
     "test:referral": "node tests/referral/run.js",
     "test:wechat-identity": "node tests/wechat-identity/run.js",
     "test:manual-invite": "node tests/manual-invite/run.js",
@@ -25,7 +31,7 @@
     "test:miniprogram-ui-fixes": "node tests/miniprogram-ui-fixes/run.js",
     "test:miniprogram-build-target": "node tests/miniprogram-build-target/run.js",
     "test:cart": "node tests/cart/run.js",
-    "test:home-config": "node tests/home-config/run.js",
+    "test:home-config": "node tests/home-config/run.js && node tests/home-config/runtime.js",
     "test:plan-conversion": "node tests/plan-conversion/run.js"
     ,"test:replacement": "node tests/replacement/run.js"
     ,"test:replacement-approval": "node tests/replacement-approval/run.js"
@@ -36,6 +42,7 @@
     ,"test:admin-settings": "node tests/admin-settings/run.js"
     ,"test:test-environment-initializer": "node tests/test-environment-initializer/run.js"
     ,"test:settlement-test-reward": "node tests/settlement-test-reward/run.js"
+    ,"test:settlement-test-reward:isolation": "node tests/v3-p0-safety/legacy-test-reward.js && node tests/v3-p0-safety/initializer-quarantine.js"
     ,"test:replacement-test-scenario": "node tests/replacement-test-scenario/run.js"
     ,"test:inactive-traversal": "node tests/inactive-traversal-test/run.js"
     ,"test:identity-upgrade": "node tests/identity-upgrade-test/run.js"

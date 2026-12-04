@@ -45,12 +45,12 @@ const cases = [
     expectDenied("PAID", "RECEIVED");
     expectDenied("REFUNDED", "RECEIVED");
   }],
-  ["state transitions are wired to the formal payment and receipt paths", () => {
+  ["payment defers referral and receipt uses the V3 transaction", () => {
     assert.match(orderApiSource, /status:\s*ORDER_STATUS\.PENDING_PAYMENT/);
     assert.match(orderApiSource, /ORDER_STATUS\.PENDING_PAYMENT,\s*\n\s*ORDER_STATUS\.PAYMENT_REVIEW/);
     assert.match(adminOrderApiSource, /order\.status !== ORDER_STATUS\.PAYMENT_REVIEW/);
-    assert.match(adminOrderApiSource, /bindReferralInTransaction/);
-    assert.match(orderApiSource, /ORDER_STATUS\.SHIPPED,\s*\n\s*ORDER_STATUS\.RECEIVED/);
+    assert.match(adminOrderApiSource, /reason:\s*"PENDING_RECEIPT"/);
+    assert.match(orderApiSource, /autoReceiveV3Order\(\{ db, orderId, runtimeContext: context, formal, actor: \{ type: "MEMBER", id: openid \} \}\)/);
   }]
 ];
 

@@ -1,6 +1,7 @@
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
+const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "../..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
@@ -80,10 +81,12 @@ test("10 unregistered mini program demo pages are unreachable", () => {
 test("11 settlement statuses distinguish approval from payment", () => {
   const mini = read("miniprogram/pages/wallet/index.js");
   const admin = read("admin-web/src/views/WithdrawalsPage.vue");
-  [mini, admin].forEach((source) => {
-    assert.match(source, /APPROVED[^\n]+待打款/);
-    assert.match(source, /PAID[^\n]+已完成/);
-  });
+  assert.match(mini, /APPROVED: "审核通过"/);
+  assert.match(mini, /PAYING: "打款中"/);
+  assert.match(mini, /PAID: "已打款"/);
+  assert.match(admin, /APPROVED[^\n]+审核通过/);
+  assert.match(admin, /PAYING[^\n]+打款中/);
+  assert.match(admin, /PAID[^\n]+已打款/);
 });
 
 test("12 primary settlement pages avoid misleading cash-wallet copy", () => {
@@ -96,7 +99,13 @@ test("12 primary settlement pages avoid misleading cash-wallet copy", () => {
     "admin-web/src/views/RewardCenterPage.vue",
     "admin-web/src/layouts/AdminLayout.vue"
   ];
-  files.forEach((file) => assert.doesNotMatch(read(file), /钱包余额|自动到账|即时到账|佣金提现|申请提现/, file));
+  files.forEach((file) => {
+    assert.doesNotMatch(read(file), /钱包余额|自动到账|即时到账|佣金提现/, file);
+    assert.doesNotMatch(read(file), /申请提现/, file);
+  });
+  const rewards = read("miniprogram/pages/rewards/index.wxml");
+  assert.match(rewards, /wx:if="{{formalMode}}" class="hero-actions">\s*<button class="withdraw-button" bindtap="openWithdraw">申请提现/);
+  assert.doesNotMatch(rewards, /钱包余额|自动到账|即时到账|佣金提现/);
 });
 
 test("13 user banking data is masked and audit stores only safe summaries", () => {
@@ -120,6 +129,24 @@ test("15 internal errors retain a safe user-facing message", () => {
   const errors = read("admin-web/src/utils/errors.js");
   assert.match(errors, /INTERNAL_ERROR:[^\n]+服务暂不可用/);
   assert.doesNotMatch(errors, /stack|E11000|FailedOperation/);
+});
+
+test("16 CSV exports neutralize formula-like text and preserve amounts", async () => {
+  let csv;
+  let clicked = false;
+  const context = {
+    Blob,
+    URL: { createObjectURL(value) { csv = value; return "blob:fixture"; }, revokeObjectURL() {} },
+    document: { createElement: () => ({ click() { clicked = true; } }) }
+  };
+  vm.runInNewContext(read("admin-web/src/utils/csv.js").replace("export function", "function"), context);
+  context.downloadCsv("fixture.csv", [{ label: "名称", value: (value) => value }], [
+    "=1+1", "  ＋1+1", "\t@name", "-20.50", "昵称,\"甲\"", ""
+  ]);
+  assert.ok(clicked);
+  assert.deepStrictEqual(Buffer.from(await csv.arrayBuffer()).toString("utf8").split("\r\n"), [
+    '\uFEFF"名称"', '"文本：=1+1"', '"文本：  ＋1+1"', '"文本：\t@name"', '"-20.50"', '"昵称,""甲"""', '""'
+  ]);
 });
 
 (async () => {

@@ -1,0 +1,19 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="status-box">正在加载地址</view>
+  <view wx:elif="{{loadError}}" class="status-box" bindtap="loadAddress">{{loadError}}，点击重试</view>
+  <block wx:else>
+    <view wx:if="{{!saved}}" class="card address-form">
+      <view class="form-row"><text>收货人</text><input value="{{form.receiverName}}" data-field="receiverName" bindinput="bindInput" disabled="{{saving}}" placeholder="请输入姓名" /></view>
+      <view class="form-row"><text>手机号</text><input value="{{form.phone}}" type="number" data-field="phone" bindinput="bindInput" disabled="{{saving}}" placeholder="请输入手机号" /></view>
+      <picker mode="region" value="{{[form.province, form.city, form.district]}}" bindchange="bindRegionChange" disabled="{{saving}}">
+        <view class="form-row"><text>所在地区</text><text class="form-placeholder">{{form.province ? form.province + form.city + form.district : '请选择'}}</text></view>
+      </picker>
+      <view class="form-row form-row--address"><text>详细地址</text><textarea value="{{form.detailAddress}}" data-field="detailAddress" bindinput="bindInput" disabled="{{saving}}" placeholder="请输入详细地址" auto-height /></view>
+      <view class="form-row"><text>邮政编码</text><input value="{{form.postalCode}}" data-field="postalCode" bindinput="bindInput" disabled="{{saving}}" placeholder="选填" /></view>
+      <view class="form-row"><text>设为默认地址</text><switch checked="{{form.isDefault}}" color="#B16E78" bindchange="bindDefaultChange" disabled="{{saving}}" /></view>
+    </view>
+    <view wx:else class="status-box">地址已保存</view>
+    <view wx:if="{{savingSlow}}" class="status-box">保存仍在处理中，请稍候；如离开页面，请稍后在地址列表核对。</view>
+    <button class="save-button" loading="{{saving}}" disabled="{{saving}}" bindtap="saveAddress">{{saved ? '返回' : '保存'}}</button>
+  </block>
+</view>

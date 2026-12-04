@@ -1,0 +1,10 @@
+{
+  "name": "adminOrderApi",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^3.18.3",
+    "follow-redirects": "1.16.2",
+    "wx-server-sdk": "~2.4.0"
+  }
+}

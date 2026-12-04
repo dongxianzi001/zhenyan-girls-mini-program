@@ -7,7 +7,7 @@
     <text wx:for="{{statusOptions}}" wx:key="value" class="tab {{activeStatus === item.value ? 'is-active' : ''}}" data-status="{{item.value}}" bindtap="selectStatus">{{item.label}}</text>
   </scroll-view>
   <view wx:if="{{loading}}" class="status-box">正在加载商品</view>
-  <view wx:elif="{{error}}" class="status-box status-box--error" bindtap="searchProducts">{{error}}，点击重试</view>
+  <view wx:elif="{{error}}" class="status-box status-box--error" bindtap="refreshProducts">{{error}}，点击重试</view>
   <block wx:elif="{{products.length}}">
     <view wx:for="{{products}}" wx:key="_id" class="card product-card">
       <view class="product-main" data-id="{{item._id}}" bindtap="editProduct">
@@ -20,10 +20,10 @@
           <text class="category-text {{item.categoryDisabled ? 'category-text--disabled' : ''}}">{{item.categoryName}}{{item.categoryDisabled ? '（分类已停用）' : ''}}</text>
         </view>
       </view>
-      <view class="product-actions"><text data-id="{{item._id}}" bindtap="toggleEnabled">{{item.enabled ? '下架' : '上架'}}</text><text data-id="{{item._id}}" bindtap="editProduct">编辑</text><text class="danger-action" data-id="{{item._id}}" bindtap="deleteProduct">删除</text></view>
+      <view wx:if="{{item.economicDomain === 'V3'}}" class="product-actions"><text data-id="{{item._id}}" bindtap="toggleEnabled">{{togglingProductId === item._id ? '处理中' : (item.enabled ? '下架' : '上架')}}</text><text wx:if="{{item.productType === 'PACKAGE'}}" data-id="{{item._id}}" bindtap="editProduct">编辑</text></view>
     </view>
-    <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : '加载更多'}}</view>
+    <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : (moreError || '加载更多')}}</view>
   </block>
   <view wx:else class="status-box">暂无商品</view>
-  <button class="create-button" bindtap="createProduct">新增商品</button>
+  <button class="create-button" bindtap="createProduct">新增套餐</button>
 </view>

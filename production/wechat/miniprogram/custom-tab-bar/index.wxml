@@ -1,0 +1,9 @@
+<view class="custom-tab-bar">
+  <block wx:for="{{tabs}}" wx:key="pagePath">
+    <view class="tab-item {{selectedPath === item.pagePath ? 'is-active' : ''}}" data-path="{{item.pagePath}}" bindtap="switchTab">
+      <view class="tab-symbol tab-symbol--{{item.symbol}}"><view class="tab-symbol-detail"></view></view>
+      <text wx:if="{{item.cart && cartCount}}" class="cart-badge">{{cartCount > 99 ? '99+' : cartCount}}</text>
+      <text>{{item.text}}</text>
+    </view>
+  </block>
+</view>

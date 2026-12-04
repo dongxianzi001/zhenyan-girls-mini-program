@@ -1,0 +1,29 @@
+<view class="page admin-products-page">
+  <view class="toolbar card">
+    <input class="search-input" value="{{keyword}}" placeholder="搜索商品名称" confirm-type="search" bindinput="bindKeyword" bindconfirm="searchProducts" />
+    <text class="search-action" bindtap="searchProducts">搜索</text>
+  </view>
+  <scroll-view class="status-tabs" scroll-x>
+    <text wx:for="{{statusOptions}}" wx:key="value" class="tab {{activeStatus === item.value ? 'is-active' : ''}}" data-status="{{item.value}}" bindtap="selectStatus">{{item.label}}</text>
+  </scroll-view>
+  <view wx:if="{{loading}}" class="status-box">正在加载商品</view>
+  <view wx:elif="{{error}}" class="status-box status-box--error" bindtap="refreshProducts">{{error}}，点击重试</view>
+  <block wx:elif="{{products.length}}">
+    <view wx:for="{{products}}" wx:key="_id" class="card product-card">
+      <view class="product-main" data-id="{{item._id}}" bindtap="editProduct">
+        <image wx:if="{{item.coverImage}}" class="product-image" src="{{item.coverImage}}" mode="aspectFill" />
+        <view wx:else class="product-image product-image--placeholder">暂无图片</view>
+        <view class="product-content">
+          <view class="product-name-row"><text class="product-name">{{item.name}}</text><text class="status-tag {{item.enabled ? 'status-tag--enabled' : 'status-tag--disabled'}}">{{item.enabled ? '已上架' : '已下架'}}</text></view>
+          <text class="product-subtitle">{{item.subtitle || '暂无副标题'}}</text>
+          <view class="product-meta"><text class="price">¥{{item.priceYuan}}</text><text>库存 {{item.stock}}</text><text>{{item.recommended ? '已推荐' : '未推荐'}}</text></view>
+          <text class="category-text {{item.categoryDisabled ? 'category-text--disabled' : ''}}">{{item.categoryName}}{{item.categoryDisabled ? '（分类已停用）' : ''}}</text>
+        </view>
+      </view>
+      <view wx:if="{{item.economicDomain === 'V3'}}" class="product-actions"><text data-id="{{item._id}}" bindtap="toggleEnabled">{{togglingProductId === item._id ? '处理中' : (item.enabled ? '下架' : '上架')}}</text><text wx:if="{{item.productType === 'PACKAGE'}}" data-id="{{item._id}}" bindtap="editProduct">编辑</text></view>
+    </view>
+    <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : (moreError || '加载更多')}}</view>
+  </block>
+  <view wx:else class="status-box">暂无商品</view>
+  <button class="create-button" bindtap="createProduct">新增套餐</button>
+</view>

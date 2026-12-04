@@ -23,6 +23,11 @@
 .amount-row { color: #625b57; display: flex; font-size: 26rpx; justify-content: space-between; padding: 13rpx 0; }
 .amount-row--total { color: #176d61; font-weight: 600; }
 .order-meta { color: #817a76; display: flex; flex-direction: column; font-size: 22rpx; line-height: 1.8; }
+.refund-history text { color: #625b57; display: block; font-size: 24rpx; line-height: 1.7; overflow-wrap: break-word; }
+.support-card { align-items: center; color: #625b57; display: flex; font-size: 24rpx; justify-content: space-between; }
+.support-button { background: #fff; border: 1rpx solid #d9d2ce; border-radius: 8rpx; color: #176d61; font-size: 24rpx; line-height: 2.3; margin: 0 0 0 16rpx; padding: 0 20rpx; }
+.support-button::after { border: 0; }
+.invite-before-receipt { color: var(--ops-primary); flex-shrink: 0; min-height: 64rpx; }
 .action-bar { align-items: center; background: #fff; border-top: 1rpx solid #eee9e6; bottom: 0; box-sizing: border-box; display: flex; left: 0; padding: 16rpx 24rpx; position: fixed; right: 0; }
 .action-button { background: #176d61; border-radius: 8rpx; color: #fff; flex: 1; font-size: 28rpx; padding: 18rpx; }
 .action-button + .action-button { margin-left: 16rpx; }

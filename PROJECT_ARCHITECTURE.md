@@ -143,3 +143,78 @@
 2. 根 README 中部分阶段性描述可能过时，不能代替代码及线上核验；本次未验证线上部署版本、真实集合结构、权限和索引。
 3. 金额、订单、退款、库存、推荐奖励、提现及结算是高风险链路；先梳理状态机、事务、幂等与补偿，再在隔离环境逐项测试。
 4. 先核对 shared 与各函数副本一致性、审查敏感信息及历史备份，再建立可重复的离线验证和测试环境配置；之后按业务优先级开展开发。
+
+## 补充：页面经服务层的调用关系
+
+根据页面脚本静态 `require`、服务模块内部引用递归推导；页面组件、动态调用和运行条件需结合代码核实。
+
+| 页面 | 服务模块（含间接依赖） | 可识别的云函数 |
+|---|---|---|
+| pages/home/index | home-config, product | homeConfigApi, productApi |
+| pages/plans/index | product | productApi |
+| pages/category/index | checkout, product | productApi |
+| pages/search-result/index | product | productApi |
+| pages/cart/index | cart, checkout, product | productApi |
+| pages/mine/index | admin, business, business-data-source, order, user | adminOrderApi, businessApi, orderApi, userApi |
+| pages/product-detail/index | cart, checkout, product, user | productApi, userApi |
+| pages/order-confirm/index | address, cart, checkout, order, product, user | addressApi, orderApi, productApi, userApi |
+| pages/payment/index | order, user | orderApi, userApi |
+| pages/refund-apply/index | order, user | orderApi, userApi |
+| pages/order-list/index | order, user | orderApi, userApi |
+| pages/order-detail/index | order, user | orderApi, userApi |
+| pages/admin-orders/index | admin, order, user | adminOrderApi, orderApi, userApi |
+| pages/admin-order-detail/index | admin, order, user | adminOrderApi, orderApi, userApi |
+| pages/admin-products/index | admin-product | adminProductApi |
+| pages/admin-product-edit/index | admin-product | adminProductApi |
+| pages/admin-categories/index | admin-product | adminProductApi |
+| pages/admin-category-edit/index | admin-product | adminProductApi |
+| pages/referral/index | referral, user | referralApi, userApi |
+| pages/replacement-apply/index | replacement, user | replacementApi, userApi |
+| pages/team/index | agent, user | orderApi, userApi |
+| pages/team-members/index | business, business-data-source, user | businessApi, userApi |
+| pages/team-member-detail/index | business, business-data-source, user | businessApi, userApi |
+| pages/team-orders/index | business, business-data-source, user | businessApi, userApi |
+| pages/growth-center/index | business, user | businessApi, userApi |
+| pages/rewards/index | business, user, wallet | businessApi, userApi, walletApi |
+| pages/wallet/index | user, wallet | userApi, walletApi |
+| pages/withdraw/index | user, wallet | userApi, walletApi |
+| pages/profile/index | user | userApi |
+| pages/address-list/index | address, user | addressApi, userApi |
+| pages/address-edit/index | address, user | addressApi, userApi |
+
+## 补充：常量形式引用的数据库集合
+
+以下依据云函数源码中的字符串常量及 collection 调用推导，需对照实际数据库确认。
+
+| 集合 | 引用位置 |
+|---|---|
+| `addresses` | `cloudfunctions/addressApi/index.js`, `cloudfunctions/orderApi/index.js` |
+| `adminAuditLogs` | `cloudfunctions/adminOrderApi/index.js`, `cloudfunctions/adminRewardApi/index.js` |
+| `agentLevelRecords` | `cloudfunctions/adminAgentApi/index.js`, `cloudfunctions/shared/performance.js` |
+| `agentProfiles` | `cloudfunctions/adminAgentApi/index.js`, `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/orderApi/index.js`, `cloudfunctions/shared/performance.js`, `cloudfunctions/shared/reward-service.js` |
+| `categories` | `cloudfunctions/adminProductApi/index.js` |
+| `directRewardSequences` | `cloudfunctions/shared/reward-service.js` |
+| `homeConfigs` | `cloudfunctions/adminHomeConfigApi/index.js` |
+| `orders` | `cloudfunctions/adminAgentApi/index.js`, `cloudfunctions/adminOrderApi/index.js`, `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/orderApi/index.js`, `cloudfunctions/referralApi/index.js`, `cloudfunctions/shared/order-reward-processing.js`, `cloudfunctions/shared/reward-service.js` |
+| `paymentTransactionClaims` | `cloudfunctions/shared/payment-transaction.js` |
+| `performanceRecords` | `cloudfunctions/adminAgentApi/index.js`, `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/shared/performance.js`, `cloudfunctions/shared/reward-service.js` |
+| `products` | `cloudfunctions/adminProductApi/index.js` |
+| `quarterSettlements` | `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/shared/wallet-service.js` |
+| `quarterlyPerformance` | `cloudfunctions/adminAgentApi/index.js`, `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/orderApi/index.js`, `cloudfunctions/shared/performance.js` |
+| `referralCandidates` | `cloudfunctions/adminOrderApi/referral.js`, `cloudfunctions/adminUserApi/index.js`, `cloudfunctions/referralApi/index.js`, `cloudfunctions/shared/replacement-service.js` |
+| `referralRelations` | `cloudfunctions/adminOrderApi/referral.js`, `cloudfunctions/adminUserApi/index.js`, `cloudfunctions/referralApi/index.js`, `cloudfunctions/shared/replacement-service.js` |
+| `regionAgents` | `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/shared/reward-service.js` |
+| `replacementRecords` | `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/replacementApi/index.js`, `cloudfunctions/shared/replacement-service.js` |
+| `rewardLedgers` | `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/shared/reward-service.js`, `cloudfunctions/shared/wallet-service.js` |
+| `systemSettings` | `cloudfunctions/adminOrderApi/index.js`, `cloudfunctions/adminProductApi/index.js`, `cloudfunctions/adminSettingsApi/index.js`, `cloudfunctions/orderApi/index.js`, `cloudfunctions/shared/performance.js`, `cloudfunctions/shared/withdraw-service.js` |
+| `users` | `cloudfunctions/adminAgentApi/index.js`, `cloudfunctions/adminOrderApi/index.js`, `cloudfunctions/adminOrderApi/referral.js`, `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/adminUserApi/index.js`, `cloudfunctions/referralApi/index.js`, `cloudfunctions/replacementApi/index.js`, `cloudfunctions/shared/performance.js`, `cloudfunctions/shared/referral-safety.js`, `cloudfunctions/shared/replacement-service.js`, `cloudfunctions/shared/reward-service.js`, `cloudfunctions/shared/wallet-service.js`, `cloudfunctions/shared/withdraw-service.js`, `cloudfunctions/userApi/index.js`, `cloudfunctions/walletApi/index.js` |
+| `walletRecords` | `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/shared/wallet-service.js`, `cloudfunctions/shared/withdraw-service.js`, `cloudfunctions/walletApi/index.js` |
+| `wallets` | `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/shared/wallet-service.js`, `cloudfunctions/shared/withdraw-service.js`, `cloudfunctions/walletApi/index.js` |
+| `withdrawRequests` | `cloudfunctions/adminRewardApi/index.js`, `cloudfunctions/shared/withdraw-service.js`, `cloudfunctions/walletApi/index.js` |
+
+## 补充：数据链路核对要点
+
+- `users.referrerUserId` 表示推荐人，`referralRelations.userId` 记录正式关系；替换服务会检查关系并更新用户及关系。
+- `performanceRecords.orderId` 关联订单，`agentProfiles.userId` 关联用户，季度业绩通过 `userId` 和 `periodKey` 查找。
+- 奖励流水使用 `idempotencyKey` 查询去重；订单中记录奖励处理状态。钱包按 `userId` 查找，钱包流水关联 `walletId` 并使用幂等键。需继续核验唯一索引、事务冲突和重试的实际保障。
+- 管理员确认付款、退款和提现等操作涉及资金状态；仅凭静态清单无法证明支付网关、退款通道或账务一致性。

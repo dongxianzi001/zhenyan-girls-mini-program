@@ -3,3 +3,32 @@ dist/
 .env
 .env.local
 .env.*.local
+
+# Local credentials, environment overrides and personal IDE state
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.p12
+*.pfx
+*.key
+*.dpapi
+project.private.config.json
+*.local.json
+.DS_Store
+Thumbs.db
+
+# Local runtime files and production evidence (review separately)
+*.log
+*.raw
+.tmp-*/
+.codex-*
+deployment-backups/
+deployment-verifications/
+safety-backup-*/
+release-audit-*/
+coverage/
+.vite/
+docs/delivery/team-v2/*evidence*.json
+docs/delivery/team-v2/*.png
+docs/delivery/team-v2/*.jpg

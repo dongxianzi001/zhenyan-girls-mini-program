@@ -25,6 +25,7 @@ const DEFAULT_HOME_CONFIG = Object.freeze({
   ]
 });
 const cloud = require("../utils/cloud");
+const { withTimeout } = require("../utils/timeout");
 
 let cachedConfig = null;
 let pendingRequest = null;
@@ -64,7 +65,7 @@ function normalizeConfig(value) {
 function getHomeConfig(options = {}) {
   if (cachedConfig && !options.refresh) return Promise.resolve(clone(cachedConfig));
   if (pendingRequest) return pendingRequest;
-  pendingRequest = cloud.callFunction({ name: "homeConfigApi", data: { action: "getHomeConfig" } })
+  pendingRequest = withTimeout(cloud.callFunction({ name: "homeConfigApi", data: { action: "getHomeConfig" } }), 12000)
     .then((response) => {
       const result = response && response.result;
       if (!result || !result.success) throw new Error((result && result.message) || "首页配置加载失败");

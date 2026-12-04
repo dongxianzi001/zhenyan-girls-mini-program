@@ -1,0 +1,14 @@
+<view class="profile-page">
+  <view wx:if="{{loading}}" class="loading">资料加载中</view>
+  <empty-state wx:elif="{{error}}" icon="!" title="资料加载失败" description="{{error}}" button-text="重新加载" bind:action="retry" />
+  <block wx:else>
+    <view class="avatar-section"><button class="avatar-button" disabled="{{uploadingAvatar || saving}}" open-type="chooseAvatar" bindchooseavatar="chooseAvatar"><image wx:if="{{form.avatarUrl}}" src="{{form.avatarUrl}}" mode="aspectFill" /><view wx:else>上传头像</view></button><text>点击更换头像</text></view>
+    <view class="form-card">
+      <view class="form-row"><text>昵称</text><input value="{{form.nickname}}" placeholder="请输入昵称" maxlength="50" disabled="{{saving}}" bindinput="onNicknameInput" /></view>
+      <view class="form-row"><text>联系号码</text><input value="{{form.phone}}" type="number" placeholder="用于必要业务联系" maxlength="11" disabled="{{saving}}" bindinput="onPhoneInput" /></view>
+    </view>
+    <view class="privacy-note">联系号码由您自行填写，可随时修改。</view>
+    <view wx:if="{{savingSlow}}" class="privacy-note">保存仍在处理中，请稍候；如离开页面，请稍后重新打开资料核对。</view>
+    <button class="save-button" loading="{{saving}}" disabled="{{saving || uploadingAvatar}}" bindtap="save">保存资料</button>
+  </block>
+</view>

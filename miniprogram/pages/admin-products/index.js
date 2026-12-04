@@ -1,4 +1,5 @@
 const adminProductService = require("../../services/admin-product");
+const { withTimeout } = require("../../utils/timeout");
 
 const STATUS_OPTIONS = [
   { value: "", label: "全部" },
@@ -11,7 +12,7 @@ function getErrorMessage(error) {
     ADMIN_FORBIDDEN: "当前账号无管理权限",
     INTERNAL_ERROR: "加载失败，请稍后重试"
   };
-  return messages[error.code] || error.message || "加载失败，请稍后重试";
+  return messages[error && error.code] || error && error.message || "加载失败，请稍后重试";
 }
 
 function getCategoryPresentation(product, categoryMap) {
@@ -38,29 +39,31 @@ Page({
     loading: false,
     loadingMore: false,
     error: "",
+    moreError: "",
+    togglingProductId: "",
     page: 1,
     hasMore: false
   },
   onLoad() {
     this.loaded = false;
-    this.loadCategories().then(() => this.loadProducts(true)).catch((error) => {
-      this.setData({ error: getErrorMessage(error) });
-    });
+    this.refreshProducts();
   },
   onShow() {
     if (this.loaded) {
-      this.loadCategories().then(() => this.loadProducts(true)).catch((error) => {
-        this.setData({ error: getErrorMessage(error) });
-      });
+      this.refreshProducts();
     }
   },
   onPullDownRefresh() {
-    this.loadCategories().then(() => this.loadProducts(true)).catch((error) => {
-      this.setData({ error: getErrorMessage(error) });
-    }).finally(() => wx.stopPullDownRefresh());
+    this.refreshProducts().finally(() => wx.stopPullDownRefresh());
+  },
+  refreshProducts() {
+    this.setData({ loading: true, error: "" });
+    return this.loadCategories().then(() => this.loadProducts(true)).catch((error) => {
+      this.setData({ loading: false, error: getErrorMessage(error) });
+    });
   },
   loadCategories() {
-    return adminProductService.getCategories({ page: 1, pageSize: 100 }).then((result) => {
+    return withTimeout(adminProductService.getCategories({ page: 1, pageSize: 100 }), 12000).then((result) => {
       const categoryMap = {};
       (result.list || []).forEach((category) => { categoryMap[category._id] = category; });
       this.setData({ categoryMap });
@@ -80,16 +83,18 @@ Page({
     this.loadProducts(true);
   },
   loadProducts(reset) {
-    if (this.data.loading || this.data.loadingMore) return Promise.resolve();
+    if (!reset && (this.data.loading || this.data.loadingMore)) return Promise.resolve();
+    const requestId = this.productRequestId = (this.productRequestId || 0) + 1;
     const page = reset ? 1 : this.data.page + 1;
     const enabled = this.data.activeStatus === "" ? undefined : this.data.activeStatus === "true";
-    this.setData(reset ? { loading: true, error: "" } : { loadingMore: true });
-    return adminProductService.getProducts({
+    this.setData(reset ? { loading: true, loadingMore: false, error: "", moreError: "" } : { loadingMore: true, moreError: "" });
+    return withTimeout(adminProductService.getProducts({
       keyword: (this.data.keyword || "").trim(),
       enabled,
       page,
       pageSize: 20
-    }).then((result) => {
+    }), 12000).then((result) => {
+      if (requestId !== this.productRequestId) return;
       const products = result.list.map((product) => {
         return Object.assign({}, product, getCategoryPresentation(product, this.data.categoryMap));
       });
@@ -102,10 +107,12 @@ Page({
         loadingMore: false
       });
     }).catch((error) => {
+      if (requestId !== this.productRequestId) return;
       this.setData({
         loading: false,
         loadingMore: false,
-        error: reset ? getErrorMessage(error) : ""
+        error: reset ? getErrorMessage(error) : "",
+        moreError: reset ? "" : "加载更多失败，点击重试"
       });
     });
   },
@@ -119,19 +126,36 @@ Page({
     wx.navigateTo({ url: "/pages/admin-product-edit/index?productId=" + event.currentTarget.dataset.id });
   },
   toggleEnabled(event) {
+    if (this.data.togglingProductId) return;
     const product = this.data.products.find((item) => item._id === event.currentTarget.dataset.id);
     if (!product) return;
     const nextEnabled = !product.enabled;
+    this.setData({ togglingProductId: product._id });
     wx.showModal({
       title: nextEnabled ? "上架商品" : "下架商品",
       content: nextEnabled ? "确定上架该商品吗？" : "下架后普通用户将无法浏览和购买该商品，确定继续吗？",
       success: (modal) => {
-        if (!modal.confirm) return;
-        adminProductService.setProductEnabled(product._id, nextEnabled).then(() => {
+        if (!modal.confirm) { this.setData({ togglingProductId: "" }); return; }
+        const request = adminProductService.setProductEnabled(product._id, nextEnabled);
+        withTimeout(request, 12000).catch((error) => {
+          if (error && error.code === "REQUEST_TIMEOUT") {
+            wx.showModal({ title: "操作仍在处理中", content: "请稍候，或稍后重新进入商品列表核对上架状态。", showCancel: false });
+          }
+        });
+        request.then(() => {
           wx.showToast({ title: nextEnabled ? "已上架" : "已下架", icon: "success" });
+        }).catch((error) => {
+          if (!error || !error.adminBusinessError || error.code === "INTERNAL_ERROR") {
+            wx.showModal({ title: "操作结果待确认", content: "请核对商品当前上架状态后再操作。", showCancel: false });
+          } else {
+            wx.showToast({ title: getErrorMessage(error), icon: "none" });
+          }
+        }).finally(() => {
+          this.setData({ togglingProductId: "" });
           this.loadProducts(true);
-        }).catch((error) => wx.showToast({ title: getErrorMessage(error), icon: "none" }));
-      }
+        });
+      },
+      fail: () => this.setData({ togglingProductId: "" })
     });
   },
   deleteProduct(event) {

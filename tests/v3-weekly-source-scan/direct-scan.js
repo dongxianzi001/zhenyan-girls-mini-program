@@ -1,0 +1,54 @@
+const assert = require("assert");
+const { fixture, database } = require("./run");
+const { scanDirectSources } = require("../../cloudfunctions/shared/v3-weekly-direct-source");
+
+async function main() {
+  const state = fixture();
+  state.v3EconomicTasks[1].status = "PENDING";
+  state.v3SimulatedMarketSources = [];
+  state.v3SimulatedTeamRewards = [];
+  const before = structuredClone(state);
+  const args = { db: database(state), settlementDate: "2026-10-28", now: new Date("2026-10-28T00:00:00Z"),
+    runtimeContext: { namespace: "zhenyan-test-d2grtc0azb3718b06" } };
+  const result = await scanDirectSources(args);
+  assert.strictEqual(result.eventCount, 1);
+  assert.deepStrictEqual(result.items.map((i) => [i.type, i.amountFen]), [["DIRECT", 9000]]);
+  assert.strictEqual(result.directTotalFen, 9000);
+  assert.match(result.snapshotDigest, /^[a-f0-9]{64}$/);
+  assert.strictEqual((await scanDirectSources(args)).snapshotDigest, result.snapshotDigest);
+  assert.deepStrictEqual(state, before);
+  const zero = fixture();
+  zero.v3EconomicEvents[0].ancestorMemberIds = [];
+  zero.v3SimulatedDirectSources[0].beneficiaryMemberId = null;
+  zero.v3SimulatedDirectSources[0].amountFen = 0;
+  zero.v3SimulatedDirectRewards = [];
+  const zeroResult = await scanDirectSources({ ...args, db: database(zero) });
+  assert.strictEqual(zeroResult.eventCount, 1);
+  assert.strictEqual(zeroResult.directCount, 0);
+  assert.strictEqual(zeroResult.directTotalFen, 0);
+  assert.notStrictEqual(zeroResult.snapshotDigest, result.snapshotDigest);
+  const fixedWithoutDirect = fixture();
+  fixedWithoutDirect.v3EconomicEvents[0].rewardConfigSnapshot.directEligible = false;
+  fixedWithoutDirect.orders[0].rewardConfigSnapshot.directEligible = false;
+  fixedWithoutDirect.v3SimulatedDirectSources[0].beneficiaryMemberId = null;
+  fixedWithoutDirect.v3SimulatedDirectSources[0].amountFen = 0;
+  fixedWithoutDirect.v3SimulatedDirectRewards = [];
+  await assert.rejects(scanDirectSources({ ...args, db: database(fixedWithoutDirect) }), { code: "V3_WEEK_DIRECT_INVALID" });
+  const configuredWithoutDirect = structuredClone(fixedWithoutDirect);
+  const e = configuredWithoutDirect.v3EconomicEvents[0], o = configuredWithoutDirect.orders[0];
+  e.packageCode = o.packageCode = "CUSTOM_PACKAGE";
+  o.packagePolicyVersion = "V3_CONFIGURED_PACKAGE_1";
+  const performance = { agentUpgradeEligible: true, teamPerformanceEligible: true, directRecruitEligible: false };
+  e.performanceConfigSnapshot = { ...performance }; o.performanceConfigSnapshot = { ...performance };
+  Object.assign(o.items[0], { productId: "p", rewardConfigSnapshot: { directEligible: false }, performanceConfigSnapshot: { ...performance } });
+  const configuredResult = await scanDirectSources({ ...args, db: database(configuredWithoutDirect) });
+  assert.strictEqual(configuredResult.directCount, 0);
+  state.v3ReceiptWeeks[0].revision = 2;
+  await assert.rejects(scanDirectSources(args), { code: "V3_WEEK_DIRECT_INVALID" });
+  state.v3ReceiptWeeks[0].revision = 1;
+  state.v3SimulatedDirectRewards[0].fundDomain = "FORMAL";
+  await assert.rejects(scanDirectSources(args), { code: "V3_WEEK_DIRECT_INVALID" });
+  await assert.rejects(scanDirectSources({ ...args, runtimeContext: {} }), { code: "TEST_ENVIRONMENT_REQUIRED" });
+  console.log("Independent DIRECT source scan passed");
+}
+main().catch((error) => { console.error(error); process.exitCode = 1; });

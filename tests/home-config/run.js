@@ -99,11 +99,11 @@ test("admin route, operation menu and cloud-function hero upload are available",
   assert.match(layout, /首页运营/);
   const page = read("admin-web/src/views/HomeConfigPage.vue");
   assert.match(page, /getHomeConfig\(\)/);
-  assert.match(page, /saveHomeConfig\(config\)/);
+  assert.match(page, /saveHomeConfig\(config, formal \? configurationRevision\.value : undefined\)/);
   assert.match(page, /uploadHomeHero\(arrayBufferToBase64/);
   assert.doesNotMatch(page, /cloudApp\.uploadFile/);
   const api = read("cloudfunctions/adminHomeConfigApi/index.js");
-  assert.match(api, /async function uploadHomeHero\(params, context\)/);
+  assert.match(api, /async function uploadHomeHero\(params, context, formal = false\)/);
   assert.match(api, /await assertAdmin\(context\)/);
   assert.match(api, /cloud\.uploadFile\(\{ cloudPath, fileContent: image\.fileContent \}\)/);
 });

@@ -1,11 +1,12 @@
 const productService = require("../../services/product");
 const checkoutService = require("../../services/checkout");
+const { withTimeout } = require("../../utils/timeout");
 
 const SELECTED_CATEGORY_KEY = "BEAUTY_SELECTED_CATEGORY_V1";
 const REFRESH_INTERVAL = 30000;
 
 function buildCategories(items) {
-  return [{ _id: "ALL", name: "全部" }, { _id: "PACKAGE", name: "方案" }, { _id: "SINGLE", name: "产品" }].concat(items || []);
+  return [{ _id: "ALL", name: "全部" }, { _id: "PACKAGE", name: "方案" }].concat(items || []);
 }
 
 Page({
@@ -51,10 +52,13 @@ Page({
     this.pendingCategoryId = "";
     if (!this.data.products.length) this.setData({ initialLoading: true, errorMessage: "" });
     const configRequest = productService.getStorefrontConfig({ refresh: true }).catch(() => productService.DEFAULT_STOREFRONT_CONFIG);
-    const categoryRequest = productService.getCategories().catch(() => []);
-    this.refreshPromise = Promise.all([configRequest, categoryRequest]).then(([config, categoryItems]) => {
+    this.refreshPromise = configRequest.then(async (config) => {
+      const categoryItems = config.storefrontMode === "MIXED"
+        ? await withTimeout(productService.getCategories(), 12000).catch(() => []) : [];
       const categories = buildCategories(categoryItems);
-      const selectedId = categories.some((item) => item._id === preferred) ? preferred : "ALL";
+      const desired = (this.pendingCategoryId || preferred) === "SINGLE" ? "PACKAGE" : (this.pendingCategoryId || preferred);
+      this.pendingCategoryId = "";
+      const selectedId = categories.some((item) => item._id === desired) ? desired : "ALL";
       if (getApp().globalData) getApp().globalData.storefrontConfig = config;
       const tabBar = this.getTabBar && this.getTabBar();
       if (tabBar) tabBar.setData({ storefrontMode: config.storefrontMode });
@@ -74,19 +78,23 @@ Page({
     return query;
   },
   loadProducts(reset) {
-    if (this.productPromise) return this.productPromise;
+    if (!reset && this.productPromise) return this.productPromise;
+    const revision = this.productRevision = (this.productRevision || 0) + 1;
     const page = reset ? 1 : this.data.page + 1;
-    if (reset && !this.data.products.length) this.setData({ initialLoading: true, errorMessage: "" });
-    else this.setData({ loadingMore: !reset, errorMessage: "" });
-    this.productPromise = productService.getProducts(this.buildQuery(page)).then((result) => {
+    if (reset) this.setData({ initialLoading: true, loadingMore: false, errorMessage: "" });
+    else this.setData({ loadingMore: true, errorMessage: "" });
+    const request = withTimeout(productService.getProducts(this.buildQuery(page)), 12000).then((result) => {
+      if (revision !== this.productRevision) return;
       this.loadedAt = Date.now();
       this.setData({ products: reset ? result.list : this.data.products.concat(result.list), page: result.page, hasMore: result.hasMore, initialLoading: false, loadingMore: false });
     }).catch((error) => {
-      this.setData({ initialLoading: false, loadingMore: false, errorMessage: error.message || "商品加载失败" });
+      if (revision !== this.productRevision) return;
+      this.setData(Object.assign({ initialLoading: false, loadingMore: false, errorMessage: error.message || "商品加载失败" }, reset ? { products: [], hasMore: false } : {}));
     }).finally(() => {
-      this.productPromise = null;
+      if (this.productPromise === request) this.productPromise = null;
     });
-    return this.productPromise;
+    this.productPromise = request;
+    return request;
   },
   onKeywordInput(event) {
     this.setData({ keyword: event.detail.value });
@@ -96,6 +104,7 @@ Page({
   },
   selectCategory(event) {
     const selectedId = event.currentTarget.dataset.id;
+    if (this.refreshPromise) this.pendingCategoryId = selectedId;
     if (selectedId !== this.data.selectedId) this.setData({ selectedId }, () => this.loadProducts(true));
   },
   selectSort(event) {
@@ -108,8 +117,10 @@ Page({
   },
   buyNow(event) {
     const productId = event.currentTarget.dataset.id;
-    if (!checkoutService.saveCheckout("buyNow", [{ productId, quantity: 1 }])) return;
-    wx.navigateTo({ url: "/pages/order-confirm/index?mode=buyNow" });
+    try {
+      if (!checkoutService.saveCheckout("buyNow", [{ productId, quantity: 1 }])) throw new Error("结算商品信息无效");
+      wx.navigateTo({ url: "/pages/order-confirm/index?mode=buyNow" });
+    } catch (error) { wx.showToast({ title: error.message || "暂无法发起结算", icon: "none" }); }
   },
   loadMore() {
     if (this.data.hasMore && !this.data.loadingMore) this.loadProducts(false);

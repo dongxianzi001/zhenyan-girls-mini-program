@@ -1,5 +1,8 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
+const { isFormalOrderRuntime } = require("./_shared/v3-formal-order-runtime");
 const cloud = require("wx-server-sdk");
 const { normalizeHomeConfig } = require("./_shared/home-config");
+const { isFormalHomeRuntime, readFormalHomeConfig } = require("./_shared/v3-formal-home-config");
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -18,9 +21,18 @@ async function getHomeConfig() {
   }
 }
 
-exports.main = async (event = {}) => {
+exports.main = async (event = {}, context = {}) => {
+  const test = isTestRuntime(process.env, context);
+  const formal = isFormalOrderRuntime(process.env, context);
+  if (!test && !formal) {
+    return failure("TEST_ENVIRONMENT_REQUIRED", "当前环境未启用首页配置服务");
+  }
   if (event.action !== "getHomeConfig") return failure("INVALID_ACTION", "不支持的请求类型");
   try {
+    if (isFormalHomeRuntime(process.env, context)) {
+      const { config } = await readFormalHomeConfig(db);
+      return success(config.enabled ? config : normalizeHomeConfig());
+    }
     return success(await getHomeConfig());
   } catch (error) {
     console.error("homeConfigApi failed", error && error.message);

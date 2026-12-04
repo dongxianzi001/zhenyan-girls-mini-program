@@ -4,6 +4,7 @@ const path = require("path");
 const Module = require("module");
 
 const ROOT = path.resolve(__dirname, "..", "..");
+const TEST_CONTEXT = { namespace: "zhenyan-test-d2grtc0azb3718b06" };
 const { bindReferralIfEligible } = require(path.join(ROOT, "cloudfunctions", "adminOrderApi", "referral"));
 
 function clone(value) {
@@ -221,7 +222,7 @@ function makeNodeSdk(uid) {
 
 async function invoke(api, identity, openid, action, data) {
   identity.openid = openid;
-  return api.main(Object.assign({ action }, data || {}));
+  return api.main(Object.assign({ action }, data || {}), TEST_CONTEXT);
 }
 
 async function withRandom(values, callback) {
@@ -248,6 +249,7 @@ test("邀请码由服务端生成、格式正确且不会被客户端覆盖", as
   const identity = { openid: "" };
   const userApi = loadCloudFunction("cloudfunctions/userApi/index.js", makeCloud(db, identity));
   const first = await invoke(userApi, identity, "openid_new", "ensureUser", { inviteCode: "CLIENTCODE" });
+  assert.strictEqual(first.data.user.inviteCode, db.rows("users")[0].inviteCode);
   assert.strictEqual(first.success, true);
   const created = db.rows("users")[0];
   assert.match(created.inviteCode, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$/);
@@ -309,6 +311,16 @@ test("微信B绝不能返回或更新微信A", async () => {
   assert.strictEqual(db.find("users", a._id).lastLoginAt.getTime(), a.lastLoginAt.getTime());
 });
 
+test("重复OPENID拒绝登录且不修改任一历史记录", async () => {
+  const db = new MemoryDb({ users: [makeUser("a", { openid: "duplicate" }), makeUser("b", { openid: "duplicate" })] });
+  const before = db.rows("users");
+  const identity = { openid: "" };
+  const api = loadCloudFunction("cloudfunctions/userApi/index.js", makeCloud(db, identity));
+  const result = await invoke(api, identity, "duplicate", "ensureUser");
+  assertFailure(result, "USER_IDENTITY_AMBIGUOUS");
+  assert.deepStrictEqual(db.rows("users"), before);
+});
+
 test("服务端WXContext缺少OPENID时Fail Closed", async () => {
   const db = new MemoryDb({ users: [] });
   const identity = { openid: "" };
@@ -344,8 +356,8 @@ test("同一OPENID并发首次进入最终只保留一条用户记录", async ()
   const identity = { openid: "same_concurrent_openid" };
   const api = loadCloudFunction("cloudfunctions/userApi/index.js", makeCloud(db, identity));
   await Promise.all([
-    api.main({ action: "ensureUser", openid: "forged_a" }),
-    api.main({ action: "ensureUser", userId: "forged_b" })
+    api.main({ action: "ensureUser", openid: "forged_a" }, TEST_CONTEXT),
+    api.main({ action: "ensureUser", userId: "forged_b" }, TEST_CONTEXT)
   ]);
   assert.strictEqual(db.rows("users").filter((item) => item.openid === "same_concurrent_openid").length, 1);
 });
@@ -434,7 +446,7 @@ test("客户端伪造邀请资格或用户ID不能绕过服务端订单校验", 
   assert.strictEqual(db.rows("referralCandidates").length, 0);
 });
 
-test("首次 PAID 后事务同时写入用户关系和关系凭证", async () => {
+test("付款确认保留候选关系，不提前正式绑定", async () => {
   const a = makeUser("a");
   const b = makeUser("b");
   const order = {
@@ -461,18 +473,15 @@ test("首次 PAID 后事务同时写入用户关系和关系凭证", async () =>
     makeCloud(db, identity),
     { "@cloudbase/node-sdk": makeNodeSdk("test_admin_uid") }
   );
-  const response = await api.main({ action: "confirmPayment", orderId: order._id }, {});
+  const response = await api.main({ action: "confirmPayment", orderId: order._id }, TEST_CONTEXT);
   assert.strictEqual(response.success, true);
   assert.strictEqual(response.data.order.status, "PAID");
-  assert.strictEqual(response.data.referral.bound, true);
+  assert.strictEqual(response.data.referral.bound, false);
+  assert.strictEqual(response.data.referral.reason, "PENDING_RECEIPT");
   const boundUser = db.find("users", "b");
-  const relation = db.rows("referralRelations")[0];
-  assert.strictEqual(boundUser.referrerUserId, "a");
-  assert.ok(boundUser.referralBoundAt instanceof Date);
-  assert.strictEqual(relation.userId, "b");
-  assert.strictEqual(relation.referrerUserId, "a");
-  assert.strictEqual(relation.sourceOrderId, "order_1");
-  assert.strictEqual(db.rows("referralCandidates").length, 0);
+  assert.strictEqual(boundUser.referrerUserId, undefined);
+  assert.strictEqual(db.rows("referralRelations").length, 0);
+  assert.strictEqual(db.rows("referralCandidates").length, 1);
 });
 
 test("已正式绑定后不能被新邀请码覆盖", async () => {
@@ -527,7 +536,7 @@ test("多级环形关系被正式绑定模块阻断", async () => {
   assert.strictEqual(db.find("users", "a").referrerUserId, undefined);
 });
 
-test("超过 30 天的候选关系不会绑定且不影响付款节点", async () => {
+test("付款节点不处理过期候选关系", async () => {
   const a = makeUser("a");
   const b = makeUser("b");
   const expired = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
@@ -537,12 +546,13 @@ test("超过 30 天的候选关系不会绑定且不影响付款节点", async (
     systemSettings: [{ _id: "admin_uids", key: "adminUids", value: ["test_admin_uid"] }, { _id: "admin_openids", key: "adminOpenids", value: [] }, { _id: "dev_payment", key: "allowDevPaymentSimulation", value: true }]
   });
   const api = loadCloudFunction("cloudfunctions/adminOrderApi/index.js", makeCloud(db, { openid: "" }), { "@cloudbase/node-sdk": makeNodeSdk("test_admin_uid") });
-  const response = await api.main({ action: "confirmPayment", orderId: order._id }, {});
+  const response = await api.main({ action: "confirmPayment", orderId: order._id }, TEST_CONTEXT);
   assert.strictEqual(response.success, true);
   assert.strictEqual(response.data.order.status, "PAID");
-  assert.strictEqual(response.data.referral.reason, "expired");
+  assert.strictEqual(response.data.referral.reason, "PENDING_RECEIPT");
   assert.strictEqual(db.find("users", "b").referrerUserId, undefined);
   assert.strictEqual(db.rows("referralRelations").length, 0);
+  assert.strictEqual(db.rows("referralCandidates").length, 1);
 });
 
 test("没有候选推荐人时绑定服务正常返回且不创建关系", async () => {
@@ -553,10 +563,10 @@ test("没有候选推荐人时绑定服务正常返回且不创建关系", async
     systemSettings: [{ _id: "admin_uids", key: "adminUids", value: ["test_admin_uid"] }, { _id: "admin_openids", key: "adminOpenids", value: [] }, { _id: "dev_payment", key: "allowDevPaymentSimulation", value: true }]
   });
   const api = loadCloudFunction("cloudfunctions/adminOrderApi/index.js", makeCloud(db, { openid: "" }), { "@cloudbase/node-sdk": makeNodeSdk("test_admin_uid") });
-  const response = await api.main({ action: "confirmPayment", orderId: order._id }, {});
+  const response = await api.main({ action: "confirmPayment", orderId: order._id }, TEST_CONTEXT);
   assert.strictEqual(response.success, true);
   assert.strictEqual(response.data.order.status, "PAID");
-  assert.strictEqual(response.data.referral.reason, "noCandidate");
+  assert.strictEqual(response.data.referral.reason, "PENDING_RECEIPT");
   assert.strictEqual(db.rows("referralRelations").length, 0);
 });
 
@@ -628,7 +638,7 @@ test("管理员用户接口读取推荐关系且未提供人工改关系 action"
     cloud,
     { "@cloudbase/node-sdk": makeNodeSdk("test_admin_uid") }
   );
-  const response = await api.main({ action: "getUserDetail", userId: "b" }, {});
+  const response = await api.main({ action: "getUserDetail", userId: "b" }, TEST_CONTEXT);
   assert.strictEqual(response.success, true);
   assert.strictEqual(response.data.referral.inviteCode, b.inviteCode);
   assert.strictEqual(response.data.referral.referrer.nickname, a.nickname);

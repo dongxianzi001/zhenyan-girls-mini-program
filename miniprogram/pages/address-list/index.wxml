@@ -1,4 +1,6 @@
 <view class="page address-list">
+  <view wx:if="{{actionPending}}" class="address-refresh-error">{{actionSlow ? '操作仍在处理中，结果尚未确定，请稍后返回核对，勿重复操作' : '正在处理地址，请稍候'}}</view>
+  <view wx:if="{{error && hasLoaded}}" class="address-refresh-error" bindtap="loadAddresses">地址刷新失败，点击重试</view>
   <view wx:if="{{loading && !hasLoaded}}" class="address-skeleton"><view></view><view></view></view>
   <empty-state wx:elif="{{error && !hasLoaded}}" icon="!" title="地址加载失败" description="{{error}}" button-text="重新加载" bind:action="loadAddresses" />
   <block wx:elif="{{addresses.length}}">
@@ -15,5 +17,5 @@
     </view>
   </block>
   <empty-state wx:else icon="址" title="暂无收货地址" description="添加收货地址后，下单时可快速选择。" button-text="添加收货地址" bind:action="addAddress" />
-  <button wx:if="{{addresses.length}}" class="address-button" bindtap="addAddress">添加收货地址</button>
+  <button wx:if="{{addresses.length}}" class="address-button" disabled="{{actionPending}}" bindtap="addAddress">添加收货地址</button>
 </view>

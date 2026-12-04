@@ -1,0 +1,26 @@
+<view class="team-orders-page">
+  <view class="definition-note">历史团队订单按原推荐关系展示，仅供查询，不计入当前业绩。</view>
+  <view class="period-summary">
+    <view><text>今日</text><text>{{summaries.today.orderCount || 0}}单</text><text>{{summaries.today.orderAmountText || '¥0'}}</text><text>有效业绩 {{summaries.today.performanceText || '¥0'}}</text></view>
+    <view><text>本月</text><text>{{summaries.month.orderCount || 0}}单</text><text>{{summaries.month.orderAmountText || '¥0'}}</text><text>有效业绩 {{summaries.month.performanceText || '¥0'}}</text></view>
+    <view><text>本季度</text><text>{{summaries.quarter.orderCount || 0}}单</text><text>{{summaries.quarter.orderAmountText || '¥0'}}</text><text>有效业绩 {{summaries.quarter.performanceText || '¥0'}}</text></view>
+  </view>
+  <view class="definition-note"><text>订单金额</text>仅统计已确认到账且未退款订单；<text>有效业绩</text>仅来自系统正式有效业绩记录。</view>
+  <view wx:if="{{loading}}" class="skeleton"><view></view><view></view></view>
+  <empty-state wx:elif="{{error}}" icon="!" title="团队订单加载失败" description="{{error}}" button-text="重新加载" bind:action="retry" />
+  <view wx:elif="{{groups.length}}" class="date-list">
+    <view wx:for="{{groups}}" wx:key="dateText" class="date-card">
+      <view class="date-head" data-key="{{item.dateText}}" bindtap="toggleGroup"><view><text>{{item.dateText}}</text><text>{{item.list.length}}单</text></view><view><text>订单 {{item.orderAmountText}}</text><text>业绩 {{item.performanceText}}</text><text class="arrow {{expandedIds[item.dateText] ? 'open' : ''}}">⌄</text></view></view>
+      <view wx:if="{{expandedIds[item.dateText]}}" class="order-rows">
+        <view wx:for="{{item.list}}" wx:for-item="order" wx:key="_id" class="order-row">
+          <view class="order-title"><text>{{order.buyerNickname}}</text><text class="status status--{{order.statusType}}">{{order.statusText}}</text></view>
+          <text class="product-name">{{order.productName}}</text>
+          <view class="order-bottom"><text>{{order.amountText}}</text><text class="performance {{order.isPerformanceRecorded ? 'recorded' : ''}}">{{order.performanceText}}</text></view>
+        </view>
+      </view>
+    </view>
+    <view wx:if="{{hasMore}}" class="load-more">{{loadingMore ? '正在加载' : '上拉加载更多'}}</view>
+    <text wx:if="{{truncated}}" class="scan-note">数据量较大，当前仅展示最近一批订单</text>
+  </view>
+  <empty-state wx:else icon="单" title="暂无团队订单" description="团队成员的真实订单会显示在这里" />
+</view>

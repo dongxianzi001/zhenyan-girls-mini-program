@@ -5,6 +5,7 @@
     <view class="card status-card">
       <text class="status-title status-title--{{order.statusType}}">{{order.statusText}}</text>
       <text class="status-note">{{order.statusNote}}</text>
+      <text wx:if="{{order.paymentReview.status === 'REJECTED'}}" class="status-note">付款申报已退回。如已完成转账，请联系商家核对。</text>
     </view>
     <view class="card detail-card">
       <view class="section-title">收货地址</view>
@@ -15,7 +16,7 @@
       <view class="section-title">物流信息</view>
       <text class="shipping-text">{{order.shippingInfo.company}}</text>
       <text class="shipping-text">运单号：{{order.shippingInfo.trackingNo}}</text>
-      <text wx:if="{{order.shippedAtText}}" class="shipping-time">发货时间：{{order.shippedAtText}}</text>
+      <text wx:if="{{order.shippedAtText}}" class="shipping-time">发货时间（北京时间）：{{order.shippedAtText}}</text>
     </view>
     <view class="card detail-card">
       <view class="section-title">商品清单</view>
@@ -36,12 +37,23 @@
       <view class="amount-row"><text>运费</text><text>¥{{order.freightYuan}}</text></view>
       <view class="amount-row amount-row--total"><text>应付金额</text><text>¥{{order.payAmountYuan}}</text></view>
     </view>
-    <view class="card detail-card order-meta"><text>订单编号：{{order.orderNo}}</text><text>创建时间：{{order.createdAtText}}</text></view>
+    <view class="card detail-card order-meta"><text>订单编号：{{order.orderNo}}</text><text>创建时间：{{order.createdAtText}}</text><text wx:if="{{order.receivedAtText}}">收货时间（北京时间）：{{order.receivedAtText}}</text></view>
+    <view wx:if="{{order.refundRequest || order.refundedAtText}}" class="card detail-card refund-history">
+      <view class="section-title">历史退款记录</view>
+      <text wx:if="{{order.refundAmountYuan !== ''}}">申请金额：¥{{order.refundAmountYuan}}</text>
+      <text wx:if="{{order.refundRequest.reason}}">申请原因：{{order.refundRequest.reason}}</text>
+      <text wx:if="{{order.refundRequestedAtText}}">申请时间（北京时间）：{{order.refundRequestedAtText}}</text>
+      <text wx:if="{{order.refundedAtText}}">退款完成时间（北京时间）：{{order.refundedAtText}}</text>
+    </view>
+    <view wx:if="{{showInviteBeforeReceipt}}" class="card detail-card support-card">
+      <text>有好友邀请码？请在首次确认收货前填写。</text>
+      <button class="support-button invite-before-receipt" disabled="{{actionLoading}}" bindtap="openInviteBeforeReceipt">填写邀请码</button>
+    </view>
+    <view class="card detail-card support-card"><text>订单或售后问题可联系商家处理</text><button class="support-button" open-type="contact">联系客服</button></view>
   </block>
-  <view wx:if="{{state === 'success' && (order.canCancel || order.canPay || order.canRequestRefund || order.canConfirmReceipt)}}" class="action-bar">
+  <view wx:if="{{state === 'success' && (order.canCancel || order.canPay || order.canConfirmReceipt)}}" class="action-bar">
     <button wx:if="{{order.canCancel}}" class="action-button action-button--secondary" disabled="{{actionLoading}}" bindtap="cancelOrder">取消订单</button>
-    <button wx:if="{{order.canPay}}" class="action-button" disabled="{{actionLoading}}" bindtap="payOrder">立即支付</button>
-    <button wx:if="{{order.canRequestRefund}}" class="action-button action-button--secondary" disabled="{{actionLoading}}" bindtap="requestRefund">申请退款</button>
+    <button wx:if="{{order.canPay}}" class="action-button" disabled="{{actionLoading}}" bindtap="payOrder">{{order.fundDomain === 'FORMAL' && order.isTestData === false ? '付款申报' : '测试付款申报'}}</button>
     <button wx:if="{{order.canConfirmReceipt}}" class="action-button" loading="{{actionLoading}}" disabled="{{actionLoading}}" bindtap="confirmReceipt">确认收货</button>
   </view>
 </view>

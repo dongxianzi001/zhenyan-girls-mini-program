@@ -3,6 +3,22 @@
   <scroll-view class="order-tabs" scroll-x>
     <text wx:for="{{tabs}}" wx:key="value" class="tab {{activeStatus === item.value ? 'is-active' : ''}}" bindtap="selectTab" data-status="{{item.value}}">{{item.label}}</text>
   </scroll-view>
+  <view class="card task-card">
+    <button bindtap="toggleTasks">{{tasksOpen ? '收起经济待办' : '查看经济待办'}}</button>
+    <block wx:if="{{tasksOpen}}">
+      <text class="task-note">收货后待处理的 TEST 任务；模拟奖励不能提现。</text>
+      <text wx:if="{{tasksLoading}}" class="task-note">正在加载待办</text>
+      <text wx:elif="{{tasksError}}" class="task-note" bindtap="retryTasks">{{tasksError}}，点击重试</text>
+      <block wx:else>
+        <text wx:if="{{!tasks.length}}" class="task-note">暂无待处理任务</text>
+        <view wx:for="{{tasks}}" wx:key="_id" class="task-row" data-id="{{item.orderId}}" bindtap="openTaskOrder">
+          <text>{{item.label}} · {{item.orderId ? '查看订单 ›' : '来源待核对'}}</text>
+          <text wx:if="{{item.lastErrorCode}}" class="task-note">{{item.lastErrorCode}}</text>
+        </view>
+        <view wx:if="{{tasksTotal > 10}}" class="task-pages"><text bindtap="previousTasks">上一页</text><text>第 {{tasksPage}} 页 · 共 {{tasksTotal}} 项</text><text bindtap="nextTasks">下一页</text></view>
+      </block>
+    </block>
+  </view>
   <view wx:if="{{loading}}" class="status-box">正在加载订单</view>
   <view wx:elif="{{error}}" class="status-box status-box--error" bindtap="searchOrders">{{error}}，点击重试</view>
   <block wx:elif="{{orders.length}}">
@@ -12,7 +28,7 @@
       <text class="item-summary">{{item.itemSummary}}</text>
       <view class="order-foot"><text>{{item.createdAtText}}</text><text>共{{item.totalQuantity}}件，¥{{item.payAmountYuan}}</text></view>
     </view>
-    <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : '加载更多'}}</view>
+    <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : (moreError || '加载更多')}}</view>
   </block>
   <empty-state wx:else title="暂无订单" description="符合条件的订单会显示在这里" />
 </view>

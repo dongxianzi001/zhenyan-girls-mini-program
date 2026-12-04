@@ -1,15 +1,18 @@
 const orderService = require("../../services/order");
 const cloud = require("../../utils/cloud");
+const { withTimeout } = require("../../utils/timeout");
 
 function pad(value) {
   return String(value).padStart(2, "0");
 }
 
 function getNowParts() {
-  const now = new Date();
+  // The submitted timestamp carries +08:00, so the default must use the
+  // same timezone even when the device is configured elsewhere.
+  const now = new Date(Date.now() + 8 * 60 * 60 * 1000);
   return {
-    date: now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()),
-    time: pad(now.getHours()) + ":" + pad(now.getMinutes())
+    date: now.getUTCFullYear() + "-" + pad(now.getUTCMonth() + 1) + "-" + pad(now.getUTCDate()),
+    time: pad(now.getUTCHours()) + ":" + pad(now.getUTCMinutes())
   };
 }
 
@@ -24,8 +27,11 @@ Page({
     paymentDate: "",
     paymentTime: "",
     proofImage: "",
+    choosingProof: false,
     uploading: false,
-    submitting: false
+    submitting: false,
+    submitted: false,
+    declarationUncertain: false
   },
   onLoad(options) {
     this.orderId = String(options.orderId || "").trim();
@@ -38,15 +44,26 @@ Page({
       this.setData({ state: "error", message: "订单参数无效" });
       return;
     }
+    const revision = this.paymentLoadRevision = (this.paymentLoadRevision || 0) + 1;
     this.setData({ state: "loading", message: "" });
-    orderService.getPaymentInfo(this.orderId).then((result) => {
+    withTimeout(orderService.getPaymentInfo(this.orderId), 12000).then((result) => {
+      if (revision !== this.paymentLoadRevision) return;
       const config = result.paymentConfig || {};
-      if (!config.qrCodeImage) {
-        this.setData({ state: "error", message: "暂未配置收款二维码，请联系客服" });
+      const environment = cloud.getCloudEnvironment?.();
+      const test = config.testOnly === true && environment?.valid === true && environment.environmentName === "test"
+        && result.order?.fundDomain !== "FORMAL" && result.order?.isTestData !== false && !config.qrCodeImage;
+      const formal = config.testOnly === false && config.fundDomain === "FORMAL" && environment?.valid === true
+        && environment.environmentName === "production" && environment.envId === "cloud1-d0gg4j781065160fc"
+        && result.order?.fundDomain === "FORMAL" && result.order.isTestData === false
+        && (config.declarationOnly === true ? !config.qrCodeImage
+          : typeof config.qrCodeImage === "string" && config.qrCodeImage.startsWith(`cloud://${environment.envId}.`));
+      if (!test && !formal) {
+        this.setData({ state: "error", message: "付款信息不可用，请联系管理员", order: null, paymentConfig: null, submitted: false });
         return;
       }
-      this.setData({ state: "success", order: result.order, paymentConfig: config });
+      this.setData({ state: "success", order: result.order, paymentConfig: config, submitted: result.order && result.order.status === "PAYMENT_REVIEW" });
     }).catch((error) => {
+      if (revision !== this.paymentLoadRevision) return;
       this.setData({ state: "error", message: error.message || "付款信息加载失败" });
     });
   },
@@ -63,7 +80,8 @@ Page({
     this.setData({ paymentTime: event.detail.value });
   },
   chooseProof() {
-    if (this.data.uploading) return;
+    if (this.data.choosingProof || this.data.uploading || this.data.submitting || this.data.submitted || this.data.declarationUncertain) return;
+    this.setData({ choosingProof: true });
     wx.chooseImage({
       count: 1,
       sizeType: ["compressed"],
@@ -73,21 +91,32 @@ Page({
         if (!filePath) return;
         this.setData({ uploading: true });
         const extension = (filePath.match(/\.([a-zA-Z0-9]+)$/) || [])[1] || "jpg";
-        cloud.uploadFile({
+        withTimeout(cloud.uploadFile({
           cloudPath: "payment-proofs/" + this.orderId + "/" + Date.now() + "." + extension.toLowerCase(),
           filePath
-        }).then((uploadResult) => {
-          this.setData({ proofImage: uploadResult.fileID || "" });
+        }), 30000).then((uploadResult) => {
+          if (!uploadResult || !uploadResult.fileID) throw new Error("上传未返回文件标识");
+          this.setData({ proofImage: uploadResult.fileID });
         }).catch(() => {
           wx.showToast({ title: "付款凭证上传失败", icon: "none" });
         }).finally(() => this.setData({ uploading: false }));
-      }
+      },
+      complete: () => this.setData({ choosingProof: false })
     });
   },
   removeProof() {
+    if (this.data.choosingProof || this.data.uploading || this.data.submitting || this.data.declarationUncertain) return;
     this.setData({ proofImage: "" });
   },
   submitDeclaration() {
+    if (this.data.submitted) {
+      this.openOrder();
+      return;
+    }
+    if (this.data.choosingProof || this.data.uploading) {
+      wx.showToast({ title: "付款凭证正在上传，请稍候", icon: "none" });
+      return;
+    }
     const payerName = this.data.payerName.trim();
     if (!payerName) {
       wx.showToast({ title: "请填写付款人姓名", icon: "none" });
@@ -98,21 +127,48 @@ Page({
       wx.showToast({ title: "请填写第三方交易单号", icon: "none" });
       return;
     }
+    const normalizedNo = thirdPartyTransactionNo.replace(/\s+/g, "").toUpperCase();
+    if (this.data.paymentConfig?.testOnly !== false && !/^TEST_TX_\S+$/.test(normalizedNo)) {
+      wx.showToast({ title: "测试单号须以 TEST_TX_ 开头", icon: "none" });
+      return;
+    }
+    if (this.data.paymentConfig?.testOnly === false && (!normalizedNo || normalizedNo.startsWith("TEST_TX_"))) {
+      wx.showToast({ title: "请输入实际付款交易单号", icon: "none" });
+      return;
+    }
     if (this.data.submitting) return;
     this.setData({ submitting: true });
-    orderService.submitPaymentDeclaration({
+    const declaration = this.pendingDeclaration || {
       orderId: this.orderId,
       payerName,
       thirdPartyTransactionNo,
       paymentTime: this.data.paymentDate + "T" + this.data.paymentTime + ":00+08:00",
       proofImage: this.data.proofImage,
       confirmed: true
-    }).then(() => {
+    };
+    withTimeout(orderService.submitPaymentDeclaration(declaration), 12000).then(() => {
+      this.pendingDeclaration = null;
+      this.paymentLoadRevision = (this.paymentLoadRevision || 0) + 1;
+      this.setData({ submitted: true, declarationUncertain: false });
       getApp().globalData.orderListNeedsRefresh = true;
       wx.showToast({ title: "已提交，等待核款", icon: "success" });
-      setTimeout(() => wx.redirectTo({ url: "/pages/order-detail/index?orderId=" + this.orderId }), 500);
+      setTimeout(() => this.openOrder(), 500);
     }).catch((error) => {
-      wx.showToast({ title: error.message || "付款申报提交失败", icon: "none" });
+      if (error && (error.orderStage === "CALL_FUNCTION_FAILED" || error.code === "REQUEST_TIMEOUT" || error.code === "INTERNAL_ERROR" || error.code === "PAYMENT_DECLARATION_ALREADY_EXISTS")) {
+        this.pendingDeclaration = declaration;
+        this.setData({ declarationUncertain: true });
+        wx.showToast({ title: "请查看订单核对申报状态", icon: "none" });
+      } else {
+        if (error?.code === "THIRD_PARTY_TRANSACTION_CONFLICT") {
+          this.pendingDeclaration = null;
+          this.setData({ declarationUncertain: false });
+        }
+        wx.showToast({ title: error && error.message || "付款申报提交失败", icon: "none" });
+      }
     }).finally(() => this.setData({ submitting: false }));
+  },
+  openOrder() {
+    wx.redirectTo({ url: "/pages/order-detail/index?orderId=" + encodeURIComponent(this.orderId),
+      fail: () => wx.showToast({ title: this.data.submitted ? "申报已提交，请点击查看订单" : "无法打开订单，请稍后重试", icon: "none" }) });
   }
 });

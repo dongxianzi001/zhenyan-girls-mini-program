@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "成员经营档案",
+  "usingComponents": {
+    "empty-state": "/components/empty-state/index"
+  }
+}

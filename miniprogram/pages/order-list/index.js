@@ -1,17 +1,10 @@
 const orderService = require("../../services/order");
 const { ORDER_STATUS } = require("../../config/order");
+const { withTimeout } = require("../../utils/timeout");
+const { resolveCurrentEnvironment } = require("../../config/environment");
 
 const REFUND_TAB = "REFUND";
-const REFUND_STATUSES = [ORDER_STATUS.REFUND_REVIEW, ORDER_STATUS.REFUND_PENDING, ORDER_STATUS.REFUNDED];
-
-function loadOrderPage(status, page, pageSize) {
-  if (status !== REFUND_TAB) return orderService.getMyOrders({ status, page, pageSize });
-  return Promise.all(REFUND_STATUSES.map((refundStatus) => orderService.getMyOrders({ status: refundStatus, page, pageSize }))).then((results) => ({
-    list: results.reduce((rows, result) => rows.concat(result.list || []), []).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)),
-    page,
-    hasMore: results.some((result) => result.hasMore)
-  }));
-}
+const REFUND_STATUSES = [ORDER_STATUS.REFUND_REVIEW, ORDER_STATUS.REFUND_PENDING, ORDER_STATUS.REFUNDING, ORDER_STATUS.REFUNDED];
 
 Page({
   data: {
@@ -26,20 +19,28 @@ Page({
     ],
     activeStatus: "",
     activeTabId: "order-tab-all",
+    historyAvailable: false,
+    historyOnly: false,
     orders: [],
     loading: false,
     loadingMore: false,
     actionLoadingId: "",
     error: "",
+    moreError: "",
     page: 1,
     hasMore: false
   },
   onLoad(options) {
     this.loaded = false;
+    const environment = resolveCurrentEnvironment();
+    const historyAvailable = environment.valid && environment.environmentName === "production";
+    const historyOnly = historyAvailable && options?.history === "1";
+    this.setData({ historyAvailable, historyOnly });
+    if (historyOnly) wx.setNavigationBarTitle({ title: "历史订单" });
     const requestedStatus = String(options && options.status || "");
     const status = REFUND_STATUSES.includes(requestedStatus) ? REFUND_TAB : requestedStatus;
     if (this.data.tabs.some((item) => item.value === status)) this.setData({ activeStatus: status, activeTabId: "order-tab-" + (status || "all") });
-    this.loadOrders(true);
+    return this.loadOrders(true);
   },
   onShow() {
     const app = getApp();
@@ -59,12 +60,18 @@ Page({
     this.loadOrders(true);
   },
   loadOrders(reset) {
-    if (this.data.loading || this.data.loadingMore) {
+    if (!reset && (this.data.loading || this.data.loadingMore)) {
       return;
     }
+    const revision = this.orderLoadRevision = (this.orderLoadRevision || 0) + 1;
+    const status = this.data.activeStatus;
     const page = reset ? 1 : this.data.page + 1;
-    this.setData(reset ? { loading: true, error: "" } : { loadingMore: true });
-    loadOrderPage(this.data.activeStatus, page, 10).then((result) => {
+    this.setData(reset ? { loading: true, loadingMore: false, error: "", moreError: "" } : { loadingMore: true, moreError: "" });
+    const history = this.data.historyOnly ? { historyOnly: true } : {};
+    return withTimeout(orderService.getMyOrders({ status, page, pageSize: 10, ...history }), 12000).then((result) => {
+      if (revision !== this.orderLoadRevision) return;
+      if (this.data.historyOnly && result.historyOnly !== true) throw new Error("历史订单范围异常");
+      this.listRefreshRequired = false;
       this.loaded = true;
       this.lastLoadedAt = Date.now();
       this.setData({
@@ -74,17 +81,20 @@ Page({
         loading: false,
         loadingMore: false
       });
-    }).catch(() => {
+    }).catch((error) => {
+      if (revision !== this.orderLoadRevision) return;
+      this.listRefreshRequired = !!(error && error.code === "ORDER_LIST_REFRESH_REQUIRED");
       this.setData({
         loading: false,
         loadingMore: false,
-        error: reset ? "加载失败，请稍后重试" : ""
+        error: reset ? (error && error.code === "ORDER_LIST_REFRESH_REQUIRED" ? "订单状态正在更新" : "加载失败，请稍后重试") : "",
+        moreError: reset ? "" : (error && error.code === "ORDER_LIST_REFRESH_REQUIRED" ? "订单状态正在更新，点击重试" : "加载更多失败，点击重试")
       });
     });
   },
   loadMore() {
     if (this.data.hasMore) {
-      this.loadOrders(false);
+      this.loadOrders(this.listRefreshRequired === true);
     }
   },
   openOrder(event) {
@@ -106,11 +116,15 @@ Page({
           return;
         }
         this.setData({ actionLoadingId: orderId });
-        orderService.cancelOrder(orderId).then(() => {
+        withTimeout(orderService.cancelOrder(orderId), 12000).then(() => {
           wx.showToast({ title: "订单已取消", icon: "success" });
           this.loadOrders(true);
         }).catch((error) => {
-          wx.showToast({ title: error.message || "取消失败", icon: "none" });
+          if (error && (error.orderStage === "CALL_FUNCTION_FAILED" || ["REQUEST_TIMEOUT", "INTERNAL_ERROR"].includes(error.code))) {
+            wx.showModal({ title: "取消结果待确认", content: "请求可能仍在处理中，订单也可能已取消。请稍后重新进入订单页面核对状态。", showCancel: false });
+          } else {
+            wx.showToast({ title: error.message || "取消失败", icon: "none" });
+          }
           this.loadOrders(true);
         }).finally(() => {
           this.setData({ actionLoadingId: "" });
@@ -123,22 +137,30 @@ Page({
     if (this.data.actionLoadingId) {
       return;
     }
+    const order = this.data.orders.find((item) => item._id === orderId);
     wx.showModal({
       title: "确认收货",
-      content: "确认已经收到商品吗？",
+      content: order?.economicDomain === "V3"
+        ? "确认已经收到商品吗？首次收货前，如有好友邀请码，可先到「我的 → 推荐关系」填写。"
+        : "确认已经收到商品吗？",
       success: (result) => {
         if (!result.confirm) {
           return;
         }
         this.setData({ actionLoadingId: orderId });
-        orderService.confirmReceipt(orderId).then((response) => {
+        withTimeout(orderService.confirmReceipt(orderId), 12000).then((response) => {
           wx.showToast({
             title: response.rewardProcessingIncomplete ? "收货成功，奖励正在处理中" : "已确认收货",
             icon: response.rewardProcessingIncomplete ? "none" : "success"
           });
           this.loadOrders(true);
         }).catch((error) => {
-          wx.showToast({ title: error.message || "操作失败", icon: "none" });
+          if (error && (error.orderStage === "CALL_FUNCTION_FAILED" || ["REQUEST_TIMEOUT", "INTERNAL_ERROR"].includes(error.code))) {
+            wx.showModal({ title: "收货结果待确认", content: "请求可能仍在处理中，也可能已经收货。请稍后核对订单状态。", showCancel: false });
+            this.loadOrders(true);
+          } else {
+            wx.showToast({ title: error.message || "操作失败", icon: "none" });
+          }
         }).finally(() => {
           this.setData({ actionLoadingId: "" });
         });

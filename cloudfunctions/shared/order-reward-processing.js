@@ -40,6 +40,7 @@ function timestamp(value) {
 function createProcessingToken() { return crypto.randomBytes(16).toString("hex"); }
 
 async function beginProcessing(db, orderId, options = {}) {
+  throw processingError("LEGACY_REWARD_DISABLED");
   const processingToken = String(options.processingToken || createProcessingToken());
   const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
   const result = await runTransactionWithRetry(db, async (transaction) => {
@@ -122,6 +123,7 @@ async function failProcessing(db, orderId, processingToken, error) {
 }
 
 async function processOrderRewards({ db, orderId, processingToken, performanceAlreadyRecorded }) {
+  throw processingError("LEGACY_REWARD_DISABLED");
   const started = await beginProcessing(db, orderId, { processingToken });
   if (started.alreadyCompleted) return { order: started.order, alreadyCompleted: true, inProgress: false, performance: null, rewards: { eligible: true, created: [], existing: [] } };
   if (started.inProgress) return { order: started.order, alreadyCompleted: false, inProgress: true, performance: null, rewards: { eligible: true, created: [], existing: [] } };

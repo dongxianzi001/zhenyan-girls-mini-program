@@ -1,0 +1,349 @@
+{
+  "v3WeeklyWorker": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs18.15",
+    "Timeout": 60,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_DIRECT_WEEK_RELEASE",
+      "V3_FORMAL_ORDER_RELEASE",
+      "V3_FORMAL_PEER_ACCRUAL_RELEASE",
+      "V3_FORMAL_TEAM_WEEK_RELEASE",
+      "V3_TIMER_TOKEN"
+    ],
+    "triggers": [
+      {
+        "name": "V3WeeklyFormal",
+        "type": "timer",
+        "cron": "0 */5 * * * * *"
+      }
+    ]
+  },
+  "v3EconomyWorker": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs18.15",
+    "Timeout": 60,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ORDER_RELEASE",
+      "V3_TIMER_TOKEN"
+    ],
+    "triggers": [
+      {
+        "name": "V3AutoReceiptFormal",
+        "type": "timer",
+        "cron": "0 */5 * * * * *"
+      }
+    ]
+  },
+  "v3MonthlyWorker": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs18.15",
+    "Timeout": 60,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_MONTHLY_RELEASE",
+      "V3_FORMAL_ORDER_RELEASE",
+      "V3_TIMER_TOKEN"
+    ],
+    "triggers": [
+      {
+        "name": "V3MonthlyFormal",
+        "type": "timer",
+        "cron": "0 */5 * * * * *"
+      }
+    ]
+  },
+  "walletApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_BANK_CARD_KEY",
+      "V3_FORMAL_ORDER_RELEASE",
+      "V3_FORMAL_WALLET_RELEASE"
+    ],
+    "triggers": []
+  },
+  "businessApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 30,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [],
+    "triggers": []
+  },
+  "replacementApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 3,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [],
+    "triggers": []
+  },
+  "homeConfigApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_HOME_CONFIG",
+      "V3_FORMAL_ORDER_RELEASE"
+    ],
+    "triggers": []
+  },
+  "adminHomeConfigApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ADMIN_RELEASE",
+      "V3_FORMAL_HOME_CONFIG",
+      "V3_FORMAL_ORDER_RELEASE"
+    ],
+    "triggers": []
+  },
+  "adminRewardApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 30,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ADMIN_RELEASE",
+      "V3_FORMAL_BANK_CARD_KEY",
+      "V3_FORMAL_MONTHLY_WALLET_RELEASE",
+      "V3_FORMAL_NATIONAL_PREVIEW",
+      "V3_FORMAL_ORDER_RELEASE",
+      "V3_FORMAL_WALLET_RELEASE"
+    ],
+    "triggers": []
+  },
+  "adminSettingsApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 3,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [],
+    "triggers": []
+  },
+  "referralApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ORDER_RELEASE"
+    ],
+    "triggers": []
+  },
+  "adminAgentApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ADMIN_RELEASE",
+      "V3_FORMAL_MONTHLY_RELEASE",
+      "V3_FORMAL_ORDER_RELEASE"
+    ],
+    "triggers": []
+  },
+  "adminAuthApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ADMIN_RELEASE"
+    ],
+    "triggers": []
+  },
+  "adminUserApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ADMIN_RELEASE"
+    ],
+    "triggers": []
+  },
+  "adminProductApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ORDER_RELEASE",
+      "V3_FORMAL_PRODUCT_IMAGES"
+    ],
+    "triggers": []
+  },
+  "adminOrderApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ORDER_RELEASE",
+      "V3_FORMAL_PAYMENT_REVIEW"
+    ],
+    "triggers": []
+  },
+  "addressApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ORDER_RELEASE"
+    ],
+    "triggers": []
+  },
+  "userApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ORDER_RELEASE"
+    ],
+    "triggers": []
+  },
+  "login": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 3,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [],
+    "triggers": []
+  },
+  "productApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 15,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ORDER_RELEASE"
+    ],
+    "triggers": []
+  },
+  "orderApi": {
+    "Handler": "index.main",
+    "Runtime": "Nodejs16.13",
+    "Timeout": 30,
+    "MemorySize": 256,
+    "InstallDependency": "TRUE",
+    "InitTimeout": 65,
+    "Type": "Event",
+    "AsyncRunEnable": "FALSE",
+    "DiskSize": 512,
+    "environmentVariableNames": [
+      "V3_FORMAL_ORDER_RELEASE",
+      "V3_LEGACY_SHIPPED_ORDER_IDS"
+    ],
+    "triggers": []
+  }
+}

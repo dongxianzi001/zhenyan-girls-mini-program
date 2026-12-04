@@ -41,7 +41,6 @@ async function isAdmin(db) {
 
   console.log("[admin auth]", {
     hasUid: Boolean(identity.uid),
-    uid: identity.uid ? String(identity.uid) : "",
     hasOpenId: Boolean(identity.openId),
     adminUidCount: uids.length,
     adminOpenidCount: openIds.length,

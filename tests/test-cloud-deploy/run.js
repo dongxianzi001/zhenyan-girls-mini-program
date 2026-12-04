@@ -40,6 +40,13 @@ function successfulSpawn(calls) {
 }
 const quiet = { stdoutWriter() {}, stderrWriter() {} };
 
+test("prechecks never rewrite shared deployment files", () => {
+  const scripts = require(path.join(ROOT, "package.json")).scripts;
+  assert.strictEqual(scripts.pretest, "npm run check:cloud-shared");
+  assert(!deploy.PRECHECKS.some((args) => args.includes("sync:cloud-shared")));
+  assert(deploy.PRECHECKS.some((args) => args.includes("check:cloud-shared")));
+});
+
 test("1 child process that cannot start never succeeds", async () => {
   await assert.rejects(
     deploy.runProcess("cmd.exe", [], Object.assign({ spawnImpl: autoSpawn([], () => ({ error: new Error("spawn failed") })) }, quiet)),

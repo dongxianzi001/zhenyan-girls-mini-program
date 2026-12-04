@@ -1,0 +1,2830 @@
+{
+  "addresses": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "adminAuditLogs": {
+    "indexes": [
+      {
+        "Name": "targetId_1",
+        "Keys": [
+          {
+            "Name": "targetId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "orderId_createdAt",
+        "Keys": [
+          {
+            "Name": "orderId",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "action_createdAt",
+        "Keys": [
+          {
+            "Name": "action",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "agentLevelRecords": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_effectiveAt",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          },
+          {
+            "Name": "effectiveAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "createdAt_1",
+        "Keys": [
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_1",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "agentProfiles": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_unique",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "categories": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "directRewardSequences": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "homeConfigs": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "orders": {
+    "indexes": [
+      {
+        "Name": "v3_formal_shipped_due",
+        "Keys": [
+          {
+            "Name": "economicDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "fundDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "isTestData",
+            "Direction": "1"
+          },
+          {
+            "Name": "status",
+            "Direction": "1"
+          },
+          {
+            "Name": "shippedAt",
+            "Direction": "1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "rewardRuleVersion_receivedAt",
+        "Keys": [
+          {
+            "Name": "rewardRuleVersion",
+            "Direction": "1"
+          },
+          {
+            "Name": "receivedAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "thirdPartyTransactionNoNormalized_1",
+        "Keys": [
+          {
+            "Name": "thirdPartyTransactionNoNormalized",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "openid_clientRequestId_unique",
+        "Keys": [
+          {
+            "Name": "openid",
+            "Direction": "1"
+          },
+          {
+            "Name": "clientRequestId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "status_createdAt",
+        "Keys": [
+          {
+            "Name": "status",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "paymentTransactionClaims": {
+    "indexes": [
+      {
+        "Name": "status_claimedAt",
+        "Keys": [
+          {
+            "Name": "status",
+            "Direction": "1"
+          },
+          {
+            "Name": "claimedAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "orderId_1",
+        "Keys": [
+          {
+            "Name": "orderId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "performanceRecords": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "directReferrerUserId_1",
+        "Keys": [
+          {
+            "Name": "directReferrerUserId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "orderId_unique",
+        "Keys": [
+          {
+            "Name": "orderId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "periodKey_1",
+        "Keys": [
+          {
+            "Name": "periodKey",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "buyerUserId_1",
+        "Keys": [
+          {
+            "Name": "buyerUserId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "products": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "packageCode_1",
+        "Keys": [
+          {
+            "Name": "packageCode",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "v3_formal_catalog_active_sort",
+        "Keys": [
+          {
+            "Name": "economicDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "fundDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "isTestData",
+            "Direction": "1"
+          },
+          {
+            "Name": "productType",
+            "Direction": "1"
+          },
+          {
+            "Name": "enabled",
+            "Direction": "1"
+          },
+          {
+            "Name": "sort",
+            "Direction": "-1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "quarterSettlements": {
+    "indexes": [
+      {
+        "Name": "idempotencyKey_unique",
+        "Keys": [
+          {
+            "Name": "idempotencyKey",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "periodKey_userId_unique",
+        "Keys": [
+          {
+            "Name": "periodKey",
+            "Direction": "1"
+          },
+          {
+            "Name": "userId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "periodKey_status",
+        "Keys": [
+          {
+            "Name": "periodKey",
+            "Direction": "1"
+          },
+          {
+            "Name": "status",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "quarterlyPerformance": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_periodKey_unique",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          },
+          {
+            "Name": "periodKey",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "referralCandidates": {
+    "indexes": [
+      {
+        "Name": "referrerUserId_1",
+        "Keys": [
+          {
+            "Name": "referrerUserId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_unique",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "referralRelations": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_unique",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "referrerUserId_1",
+        "Keys": [
+          {
+            "Name": "referrerUserId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "regionAgents": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "relation_data_depart": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "lcap-index-rightRecordId",
+        "Keys": [
+          {
+            "Name": "rightRecordId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "lcap-index-leftCollectionName",
+        "Keys": [
+          {
+            "Name": "leftCollectionName",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "lcap-index-rightCollectionName",
+        "Keys": [
+          {
+            "Name": "rightCollectionName",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "lcap-index-leftRecordId",
+        "Keys": [
+          {
+            "Name": "leftRecordId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "replacementRecords": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "replacementUserId_status",
+        "Keys": [
+          {
+            "Name": "replacementUserId",
+            "Direction": "1"
+          },
+          {
+            "Name": "status",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "status_createdAt",
+        "Keys": [
+          {
+            "Name": "status",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "applicantUserId_createdAt",
+        "Keys": [
+          {
+            "Name": "applicantUserId",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "idempotencyKey_unique",
+        "Keys": [
+          {
+            "Name": "idempotencyKey",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "rewardLedgers": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "sourceOrderId_1",
+        "Keys": [
+          {
+            "Name": "sourceOrderId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_createdAt",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "rewardType_status_createdAt",
+        "Keys": [
+          {
+            "Name": "rewardType",
+            "Direction": "1"
+          },
+          {
+            "Name": "status",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "idempotencyKey_unique",
+        "Keys": [
+          {
+            "Name": "idempotencyKey",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "sys_department": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "sys_user": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "systemSettings": {
+    "indexes": [
+      {
+        "Name": "key_unique",
+        "Keys": [
+          {
+            "Name": "key",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "users": {
+    "indexes": [
+      {
+        "Name": "referrerUserId_1",
+        "Keys": [
+          {
+            "Name": "referrerUserId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "participantStatus_referrerUserId",
+        "Keys": [
+          {
+            "Name": "participantStatus",
+            "Direction": "1"
+          },
+          {
+            "Name": "referrerUserId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "openid_unique",
+        "Keys": [
+          {
+            "Name": "openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "inviteCode_unique",
+        "Keys": [
+          {
+            "Name": "inviteCode",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3DirectRecruitQualifications": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3EconomicEvents": {
+    "indexes": [
+      {
+        "Name": "team_ancestor_cursor",
+        "Keys": [
+          {
+            "Name": "ancestorMemberIds",
+            "Direction": "1"
+          },
+          {
+            "Name": "type",
+            "Direction": "1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3EconomicMembers": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "v3_formal_member_level_created",
+        "Keys": [
+          {
+            "Name": "domain",
+            "Direction": "1"
+          },
+          {
+            "Name": "fundDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "isTestData",
+            "Direction": "1"
+          },
+          {
+            "Name": "identityLevel",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "v3_formal_member_created",
+        "Keys": [
+          {
+            "Name": "domain",
+            "Direction": "1"
+          },
+          {
+            "Name": "fundDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "isTestData",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3EconomicTasks": {
+    "indexes": [
+      {
+        "Name": "v3_formal_task_pending",
+        "Keys": [
+          {
+            "Name": "domain",
+            "Direction": "1"
+          },
+          {
+            "Name": "fundDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "isTestData",
+            "Direction": "1"
+          },
+          {
+            "Name": "status",
+            "Direction": "1"
+          },
+          {
+            "Name": "attempts",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3FormalBankCards": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalPaymentEvidence": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalPeerAccruals": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "team_beneficiary_id",
+        "Keys": [
+          {
+            "Name": "beneficiaryMemberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalSettlementCredits": {
+    "indexes": [
+      {
+        "Name": "team_beneficiary_id",
+        "Keys": [
+          {
+            "Name": "beneficiaryMemberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalSettlementItems": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalSettlementRuns": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalTeamSources": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalWalletEntries": {
+    "indexes": [
+      {
+        "Name": "v3_formal_wallet_entry_type",
+        "Keys": [
+          {
+            "Name": "domain",
+            "Direction": "1"
+          },
+          {
+            "Name": "fundDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "isTestData",
+            "Direction": "1"
+          },
+          {
+            "Name": "memberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "walletId",
+            "Direction": "1"
+          },
+          {
+            "Name": "type",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "v3_formal_wallet_entry_recent",
+        "Keys": [
+          {
+            "Name": "domain",
+            "Direction": "1"
+          },
+          {
+            "Name": "fundDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "isTestData",
+            "Direction": "1"
+          },
+          {
+            "Name": "memberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "walletId",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalWallets": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "team_owner_id",
+        "Keys": [
+          {
+            "Name": "memberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalWithdrawAudit": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalWithdrawPaymentRefs": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3FormalWithdrawRequests": {
+    "indexes": [
+      {
+        "Name": "v3_formal_wallet_withdraw_recent",
+        "Keys": [
+          {
+            "Name": "domain",
+            "Direction": "1"
+          },
+          {
+            "Name": "fundDomain",
+            "Direction": "1"
+          },
+          {
+            "Name": "isTestData",
+            "Direction": "1"
+          },
+          {
+            "Name": "memberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "walletId",
+            "Direction": "1"
+          },
+          {
+            "Name": "userId",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3GradeEvents": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3HomeConfigs": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "PRIVATE",
+    "securityRule": ""
+  },
+  "v3InitialMemberIdentities": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3LifetimeContributions": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "team_owner_id",
+        "Keys": [
+          {
+            "Name": "memberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3LifetimePerformanceSources": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3ManualGradeGrants": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3ManualGrantMonths": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3MonthlyPromotionControl": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3MonthlyPromotionItems": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3MonthlyPromotionRuns": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3ProductCodeControl": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3ReceiptMonths": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3ReceiptWeeks": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3ReferralCandidates": {
+    "indexes": [
+      {
+        "Name": "team_candidate_parent",
+        "Keys": [
+          {
+            "Name": "domain",
+            "Direction": "1"
+          },
+          {
+            "Name": "referrerMemberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3ReferralRelations": {
+    "indexes": [
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "team_child_lookup",
+        "Keys": [
+          {
+            "Name": "referrerMemberId",
+            "Direction": "1"
+          },
+          {
+            "Name": "boundAt",
+            "Direction": "-1"
+          },
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "v3WeeklySettlementControl": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "walletRecords": {
+    "indexes": [
+      {
+        "Name": "sourceType_sourceId",
+        "Keys": [
+          {
+            "Name": "sourceType",
+            "Direction": "1"
+          },
+          {
+            "Name": "sourceId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "idempotencyKey_unique",
+        "Keys": [
+          {
+            "Name": "idempotencyKey",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_createdAt",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "wallets": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_unique",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  },
+  "withdrawRequests": {
+    "indexes": [
+      {
+        "Name": "_openid_1",
+        "Keys": [
+          {
+            "Name": "_openid",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "_id_",
+        "Keys": [
+          {
+            "Name": "_id",
+            "Direction": "1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "userId_createdAt",
+        "Keys": [
+          {
+            "Name": "userId",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "status_createdAt",
+        "Keys": [
+          {
+            "Name": "status",
+            "Direction": "1"
+          },
+          {
+            "Name": "createdAt",
+            "Direction": "-1"
+          }
+        ],
+        "Unique": false,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      },
+      {
+        "Name": "idempotencyKey_unique",
+        "Keys": [
+          {
+            "Name": "idempotencyKey",
+            "Direction": "1"
+          }
+        ],
+        "Unique": true,
+        "Sparse": false,
+        "PartialFilterExpression": ""
+      }
+    ],
+    "permission": "ADMINONLY",
+    "securityRule": ""
+  }
+}

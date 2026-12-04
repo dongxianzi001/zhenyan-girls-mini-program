@@ -1,19 +1,22 @@
 const userService = require("./services/user");
-const referralService = require("./services/referral");
 const productService = require("./services/product");
 const cartService = require("./services/cart");
 const environmentConfig = require("./config/environment");
 const cloudRuntime = require("./utils/cloud");
+const referralService = require("./services/referral");
 
 function extractInviteCode(options) {
   const query = options && options.query || {};
   if (query.inviteCode) {
     return String(query.inviteCode).trim();
   }
-  const scene = decodeURIComponent(String(options && options.scene || ""));
+  let scene;
+  try { scene = decodeURIComponent(String(query.scene || options && options.scene || "")); }
+  catch (error) { return ""; }
   const matched = scene.match(/(?:^|[?&])inviteCode=([^&]+)/i);
   if (matched) {
-    return decodeURIComponent(matched[1]).trim();
+    try { return decodeURIComponent(matched[1]).trim(); }
+    catch (error) { return ""; }
   }
   return /^[A-Z0-9]{8,12}$/i.test(scene) ? scene.trim() : "";
 }
@@ -61,6 +64,9 @@ App({
     return userService.ensureCurrentUserReady().then((data) => {
       const user = data && (data.user || data);
       this.globalData.inviteCode = String(user && user.inviteCode || "");
+      // A later successful bootstrap should resume a pending shared invite
+      // even if the user never backgrounds the app after a network failure.
+      if (this.globalData.pendingInviteCode && !this.inviteInFlight) this.acceptInviteFromOptions({});
       return data;
     });
   },
@@ -70,30 +76,34 @@ App({
     this.acceptInviteFromOptions(options);
   },
   acceptInviteFromOptions(options) {
-    const inviteCode = extractInviteCode(options);
-    if (!inviteCode || this.inviteAcceptingCode === inviteCode) {
-      return;
+    const inviteCode = extractInviteCode(options) || this.globalData.pendingInviteCode || "";
+    if (!/^[A-Z0-9]{8,12}$/i.test(inviteCode)) return;
+    const normalized = inviteCode.toUpperCase();
+    this.globalData.pendingInviteCode = normalized;
+    if (!this.globalData.cloudEnvironment || !this.globalData.cloudEnvironment.valid) return;
+    if (this.inviteInFlight === normalized) return this.invitePromise;
+    if (this.inviteInFlight) {
+      return this.invitePromise.then(() => this.inviteInFlight === normalized ? this.invitePromise : undefined);
     }
-    this.inviteAcceptingCode = inviteCode;
-    const ready = this.ensureCurrentUserReady();
-    ready.then((userData) => {
-      if (!userData) {
-        return null;
-      }
-      return referralService.acceptInvite(inviteCode);
-    }).then((result) => {
-      if (result && result.candidate) {
-        wx.setStorageSync("BEAUTY_REFERRAL_CANDIDATE_V1", {
-          referrerUserId: result.candidate.referrerUserId,
-          receivedAt: Date.now()
-        });
-      }
+    this.inviteInFlight = normalized;
+    this.invitePromise = this.ensureCurrentUserReady().then(() => referralService.acceptSharedInvite(normalized)).then((result) => {
+      if (this.globalData.pendingInviteCode === normalized) this.globalData.pendingInviteCode = "";
+      return result;
     }).catch((error) => {
-      if (!error || error.code !== "REFERRAL_ALREADY_BOUND") {
-        console.warn("[referral] accept invite failed", error && error.code);
-      }
+      // Retry transient failures on a later show; discard permanently unusable codes.
+      if (["REFERRAL_ALREADY_BOUND", "INVITE_WINDOW_CLOSED", "REFERRAL_RECEIPT_REVIEW_REQUIRED",
+        "REFERRAL_SELF_NOT_ALLOWED", "REFERRAL_INVITE_INVALID"].includes(error && error.code)
+        && this.globalData.pendingInviteCode === normalized) this.globalData.pendingInviteCode = "";
+      console.warn("[referral] shared invite not recorded", error && error.code);
+      return { errorCode: error && error.code || "INTERNAL_ERROR" };
     }).finally(() => {
-      this.inviteAcceptingCode = "";
+      this.inviteInFlight = "";
+      this.invitePromise = null;
+      // A different shared code may have arrived while this request was in flight.
+      if (this.globalData.pendingInviteCode && this.globalData.pendingInviteCode !== normalized) {
+        this.acceptInviteFromOptions({});
+      }
     });
+    return this.invitePromise;
   }
 });

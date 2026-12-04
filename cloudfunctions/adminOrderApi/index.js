@@ -1,8 +1,22 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
+const { createHash } = require("crypto");
 const cloud = require("wx-server-sdk");
 const { ORDER_STATUS, canTransition } = require("./constants");
 const adminIdentity = require("./adminIdentity");
-const { bindReferralIfEligible, bindReferralInTransaction } = require("./referral");
+const { bindReferralIfEligible } = require("./referral");
 const { releaseTransactionNo } = require("./_shared/payment-transaction");
+const { isFormalPaymentRuntime, recordFormalPaymentEvidence, validFormalPaymentEvidence } = require("./_shared/v3-formal-payment");
+const { isFormalOrder, isFormalOrderRuntime, matchesFundDomain } = require("./_shared/v3-formal-order-runtime");
+const { autoReceiveV3Order } = require("./_shared/v3-auto-receipt");
+const { AUTO_RECEIPT_DELAY_MS } = require("./_shared/v3-receipt-due");
+const { isKnownPackageOrder, isConfiguredPackageOrder } = require("./_shared/v3-known-package");
+const { recordV3LifetimePerformance } = require("./_shared/v3-lifetime-performance");
+const { createSimulatedDirectReward } = require("./_shared/v3-simulated-direct");
+const { recordV3SimulatedNationalSale } = require("./_shared/v3-simulated-national-sales");
+const { recordV3DirectRecruit } = require("./_shared/v3-direct-recruit");
+const { recordSimulatedMarkets } = require("./_shared/v3-simulated-markets");
+const { recordFormalTeamSource } = require("./_shared/v3-formal-team-source");
+const { runTransactionWithRetry } = require("./_shared/transaction-retry");
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
@@ -14,6 +28,7 @@ const AUDIT_LOGS = "adminAuditLogs";
 const MAX_PAGE_SIZE = 50;
 const command = db.command;
 const DEFAULT_LOW_STOCK_THRESHOLD = 5;
+const NON_HISTORICAL_FUND_DOMAINS = ["FORMAL", "TEST_SIMULATION"];
 const WHOLE_OBJECT_FIELDS = [
   "paymentDeclaration",
   "paymentReview",
@@ -36,6 +51,13 @@ function createBusinessError(code, message) {
   error.isBusinessError = true;
   error.code = code;
   return error;
+}
+
+function assertV3OrderWritable(order, formal = false) {
+  if (!order || order.economicDomain !== "V3") throw createBusinessError("HISTORICAL_ORDER_READ_ONLY", "历史订单仅供查询");
+  if (formal ? !isFormalOrder(order) : order.fundDomain === "FORMAL" || order.isTestData === false) {
+    throw createBusinessError("PAYMENT_ENVIRONMENT_MISMATCH", "订单资金域与当前入口不匹配");
+  }
 }
 
 function replaceWholeObjects(data) {
@@ -78,7 +100,7 @@ async function requireAdmin(context) {
   return result.identity;
 }
 
-function decodePaymentQr(params) {
+function decodePaymentQr(params, validateSignature = false) {
   const raw = String(params.fileBase64 || "").replace(/^data:[^;]+;base64,/, "").trim();
   const mimeType = String(params.mimeType || "").toLowerCase();
   const extensions = { "image/jpeg": "jpg", "image/png": "png" };
@@ -86,7 +108,11 @@ function decodePaymentQr(params) {
     throw createBusinessError("INVALID_PAYMENT_QR", "仅支持 JPG 或 PNG 格式的付款二维码");
   }
   const fileContent = Buffer.from(raw, "base64");
-  if (!fileContent.length || fileContent.length > 5 * 1024 * 1024) {
+  const maxSize = (validateSignature ? 4 : 5) * 1024 * 1024;
+  const validType = extensions[mimeType] === "jpg"
+    ? fileContent.subarray(0, 3).toString("hex") === "ffd8ff"
+    : fileContent.subarray(0, 8).toString("hex") === "89504e470d0a1a0a";
+  if (!fileContent.length || fileContent.length > maxSize || (validateSignature && !validType)) {
     throw createBusinessError("INVALID_PAYMENT_QR", "付款二维码文件无效或超过 5MB");
   }
   return { fileContent, extension: extensions[mimeType] };
@@ -133,7 +159,8 @@ async function getUserIdByOpenid(openid) {
 }
 
 async function getTransactionUserByOpenid(transaction, openid) {
-  const result = await transaction.collection(USERS).where({ openid }).limit(1).get();
+  const result = await transaction.collection(USERS).where({ openid }).limit(2).get();
+  if (result.data.length > 1) throw createBusinessError("USER_IDENTITY_AMBIGUOUS", "订单用户身份存在重复记录");
   return result.data[0] || null;
 }
 
@@ -157,7 +184,7 @@ async function writeOrderAudit(transaction, identity, action, order, afterStatus
     afterStatus,
     orderAmountFen: Number(order.payAmountFen) || 0,
     thirdPartyTransactionNoMasked: maskedTransactionNo(order),
-    operationReason: String(details.reason || details.remark || details.refundReview && details.refundReview.remark || "").slice(0, 300),
+    operationReason: String(details.reason || details.remark || details.paymentReview?.reason || details.refundReview?.remark || "").slice(0, 300),
     refundAmountFen: Number(details.refundAmountFen || order.refundRequest && order.refundRequest.amountFen || 0),
     refundRequest: details.refundRequest || order.refundRequest || null,
     requestId: String(details.requestId || ""),
@@ -169,7 +196,7 @@ async function bindReferralAfterPayment(order) {
   try {
     const transaction = { collection: db.collection.bind(db) };
     const buyer = await getTransactionUserByOpenid(transaction, order.openid);
-    if (!buyer || buyer.participantStatus === "INACTIVE") {
+    if (!buyer || (order.economicDomain !== "V3" && buyer.participantStatus === "INACTIVE") || (order.economicDomain === "V3" && buyer.status !== "active")) {
       throw createBusinessError("PARTICIPANT_INACTIVE", "已退出成员不能确认新的有效订单");
     }
     const userId = buyer._id;
@@ -227,7 +254,7 @@ function logAdminAction(identity, order, newStatus, action) {
 }
 
 async function closeExpiredOrderIfNeeded(order) {
-  if (!isExpiredPendingOrder(order)) {
+  if (!order || order.economicDomain !== "V3" || !isExpiredPendingOrder(order)) {
     return order;
   }
   const previousOrder = {
@@ -236,7 +263,7 @@ async function closeExpiredOrderIfNeeded(order) {
     status: order.status
   };
   const updateResult = await db.collection(ORDERS)
-    .where({ _id: order._id, status: ORDER_STATUS.PENDING_PAYMENT })
+    .where({ _id: order._id, economicDomain: "V3", status: ORDER_STATUS.PENDING_PAYMENT })
     .update({
       data: {
         status: ORDER_STATUS.CLOSED,
@@ -281,26 +308,58 @@ async function transitionOrder(identity, order, expectedStatus, nextStatus, acti
   return updated;
 }
 
-async function transitionOrderWithAudit(identity, order, expectedStatus, nextStatus, action, fields) {
-  const current = await closeExpiredOrderIfNeeded(order);
+async function transitionOrderWithAudit(identity, order, expectedStatus, nextStatus, action, fields, expectedPaymentReviewVersion, formal = false) {
+  assertV3OrderWritable(order, formal);
+  const current = formal ? order : await closeExpiredOrderIfNeeded(order);
   const previousOrder = { _id: current._id, orderNo: current.orderNo, status: current.status };
   await db.runTransaction(async (transaction) => {
     const latest = await getTransactionOrder(transaction, current._id);
+    assertV3OrderWritable(latest, formal);
     if (latest.status !== expectedStatus || !canTransition(latest.status, nextStatus)) {
       throw createBusinessError("INVALID_ORDER_STATUS", "当前订单状态不允许此操作");
     }
+    if (formal && nextStatus === ORDER_STATUS.SHIPPED) {
+      const evidence = await transaction.collection("v3FormalPaymentEvidence").where({ _id: `V3_FORMAL_PAYMENT:${latest._id}` }).limit(1).get();
+      if (!validFormalPaymentEvidence(latest, evidence.data[0])) {
+        throw createBusinessError("V3_FORMAL_PAYMENT_EVIDENCE_INVALID", "正式到账凭据异常，暂不能发货");
+      }
+    }
+    if (expectedStatus === ORDER_STATUS.PAYMENT_REVIEW && nextStatus === ORDER_STATUS.PENDING_PAYMENT) {
+      assertPaymentReviewVersion(latest, expectedPaymentReviewVersion);
+      const beforeAt = current.paymentDeclaration && current.paymentDeclaration.declaredAt;
+      const latestAt = latest.paymentDeclaration && latest.paymentDeclaration.declaredAt;
+      const beforeTime = beforeAt == null ? NaN : new Date(beforeAt).getTime();
+      const latestTime = latestAt == null ? NaN : new Date(latestAt).getTime();
+      if (!Number.isFinite(beforeTime) || !Number.isFinite(latestTime) || beforeTime !== latestTime
+        || latest.thirdPartyTransactionNoNormalized !== current.thirdPartyTransactionNoNormalized) {
+        throw createBusinessError("PAYMENT_DECLARATION_CHANGED", "付款申报已更新，请刷新订单后重新审核");
+      }
+    }
     const data = replaceWholeObjects(Object.assign({}, fields || {}, { status: nextStatus, updatedAt: db.serverDate() }));
     if (expectedStatus === ORDER_STATUS.PAYMENT_REVIEW && nextStatus === ORDER_STATUS.PENDING_PAYMENT) {
+      if (formal) {
+        const evidence = await transaction.collection("v3FormalPaymentEvidence").where({
+          _id: `V3_FORMAL_PAYMENT:${latest._id}`
+        }).limit(1).get();
+        if (evidence.data.length || latest.paymentReview?.status !== "PENDING") {
+          throw createBusinessError("V3_FORMAL_PAYMENT_EVIDENCE_CONFLICT", "正式到账状态异常，不能退回");
+        }
+      }
       await releaseTransactionNo(transaction, db, {
         transactionNo: latest.thirdPartyTransactionNoNormalized,
         orderId: latest._id,
-        reason: data.paymentReview && data.paymentReview.reason
+        orderNo: latest.orderNo,
+        reason: data.paymentReview && data.paymentReview.reason,
+        formal
       });
       data.thirdPartyTransactionNoNormalized = "";
       data.paymentDeclarationHistory = (Array.isArray(latest.paymentDeclarationHistory) ? latest.paymentDeclarationHistory : []).concat([latest.paymentDeclaration]).filter(Boolean).slice(-20);
       data.paymentDeclaration = null;
     }
-    await transaction.collection(ORDERS).doc(current._id).update({ data });
+    const updated = await transaction.collection(ORDERS).doc(current._id).update({ data });
+    if (formal && updated?.stats?.updated !== 1) {
+      throw createBusinessError("INVALID_ORDER_STATUS", "订单状态已变化，请刷新后重试");
+    }
     await writeOrderAudit(transaction, identity, action, latest, nextStatus, fields);
   });
   const updated = await getOrderById(current._id);
@@ -328,13 +387,15 @@ function toListItem(order) {
   return {
     _id: order._id,
     orderNo: order.orderNo,
+    economicDomain: order.economicDomain || "",
     status: order.status,
     createdAt: order.createdAt,
+    shippedAt: order.shippedAt || null,
     totalQuantity: order.totalQuantity,
     payAmountFen: order.payAmountFen,
     receiverName: address.receiverName || "",
     maskedPhone: maskPhone(address.phone),
-    items: (order.items || []).map((item) => ({
+    items: (Array.isArray(order.items) ? order.items.filter(Boolean) : []).map((item) => ({
       productId: item.productId,
       name: item.name,
       quantity: item.quantity
@@ -342,18 +403,64 @@ function toListItem(order) {
   };
 }
 
-function buildOrderQuery(params) {
+function isHistoricalOrder(order) {
+  return order.economicDomain !== "V3" && order.isTestData !== true
+    && !NON_HISTORICAL_FUND_DOMAINS.includes(order.fundDomain);
+}
+
+function historicalOrderDetail(order) {
+  const { _id, orderNo, status, economicDomain, createdAt, paidAt, shippedAt, receivedAt, closedAt, refundedAt,
+    totalQuantity, goodsAmountFen, freightFen, payAmountFen, addressSnapshot, shippingInfo,
+    refundRequest, refundReview, items } = order;
+  return {
+    _id, orderNo, status, economicDomain, createdAt, paidAt, shippedAt, receivedAt, closedAt, refundedAt,
+    totalQuantity, goodsAmountFen, freightFen, payAmountFen,
+    addressSnapshot: addressSnapshot ? { receiverName: addressSnapshot.receiverName, phone: maskPhone(addressSnapshot.phone),
+      province: addressSnapshot.province, city: addressSnapshot.city, district: addressSnapshot.district } : null,
+    shippingInfo: shippingInfo ? { company: shippingInfo.company, trackingNo: shippingInfo.trackingNo } : null,
+    refundRequest: refundRequest ? { amountFen: refundRequest.amountFen, reason: refundRequest.reason, requestedAt: refundRequest.requestedAt } : null,
+    refundReview: refundReview ? { status: refundReview.status, remark: refundReview.remark, refundedAt: refundReview.refundedAt } : null,
+    items: (Array.isArray(items) ? items.filter(Boolean) : []).map(({ name, quantity, priceFen, subtotalFen }) =>
+      ({ name, quantity, priceFen, subtotalFen }))
+  };
+}
+
+function buildOrderQuery(params, formal) {
   const status = String(params.status || "").trim();
   const keyword = String(params.keyword || "").trim();
+  const domain = String(params.economicDomain || "").trim();
+  const history = formal && params.historyOnly === true;
+  const fund = history ? { economicDomain: command.nin(["V3"]),
+    fundDomain: command.nin(NON_HISTORICAL_FUND_DOMAINS), isTestData: command.nin([true]) }
+    : formal ? { economicDomain: "V3", fundDomain: "FORMAL", isTestData: false } : {};
+  const buyerUserId = params.buyerUserId == null ? "" : getOrderId(params.buyerUserId);
+  if (buyerUserId.length > 128) throw createBusinessError("INVALID_REQUEST", "会员编号无效");
+  if ((history || params.receiptDue === true) && buyerUserId) throw createBusinessError("INVALID_REQUEST", "当前筛选不支持按会员查询");
+  if (buyerUserId) Object.assign(fund, formal ? { buyerUserId } : {
+    buyerUserId, economicDomain: "V3", fundDomain: command.nin(["FORMAL"]), isTestData: command.nin([false])
+  });
+  if (history && (domain || params.receiptDue === true)) throw createBusinessError("INVALID_REQUEST", "历史订单不可使用 V3 到期收货筛选");
+  if (params.receiptDue === true) {
+    if (keyword || (status && status !== ORDER_STATUS.SHIPPED) || (domain && domain !== "V3")) {
+      throw createBusinessError("INVALID_REQUEST", "到期收货筛选不能与其他条件组合");
+    }
+    return { query: { ...fund, economicDomain: "V3", status: ORDER_STATUS.SHIPPED,
+      shippedAt: command.lte(new Date(Date.now() - AUTO_RECEIPT_DELAY_MS)) }, status: ORDER_STATUS.SHIPPED };
+  }
+  if (domain && domain !== "V3") throw createBusinessError("INVALID_REQUEST", "订单类型无效");
   if (keyword.length > 100) {
     throw createBusinessError("INVALID_REQUEST", "搜索关键词过长");
   }
-  const baseQuery = {};
+  const baseQuery = { ...fund };
+  if (domain) baseQuery.economicDomain = domain;
   if (status) {
-    if (!Object.prototype.hasOwnProperty.call(ORDER_STATUS, status)) {
+    if (history && status === "REFUND") {
+      baseQuery.status = command.in([ORDER_STATUS.REFUND_REVIEW, ORDER_STATUS.REFUND_PENDING, ORDER_STATUS.REFUNDING, ORDER_STATUS.REFUNDED]);
+    } else if (!Object.prototype.hasOwnProperty.call(ORDER_STATUS, status)) {
       throw createBusinessError("INVALID_ORDER_STATUS", "订单状态无效");
+    } else {
+      baseQuery.status = status;
     }
-    baseQuery.status = status;
   }
   if (!keyword) {
     return { query: baseQuery, status };
@@ -369,22 +476,43 @@ function buildOrderQuery(params) {
   };
 }
 
-async function listOrders(params, context) {
+async function listOrders(params, context, formal = false) {
   await requireAdmin(context);
   const page = normalizePage(params.page, 1);
   const pageSize = Math.min(normalizePage(params.pageSize, 20), MAX_PAGE_SIZE);
-  const { query, status } = buildOrderQuery(params);
+  const { query, status } = buildOrderQuery(params, formal);
   const collection = db.collection(ORDERS).where(query);
+  if (!formal && status === ORDER_STATUS.PENDING_PAYMENT) {
+    // Closed orders leave the query; fill the same page before advancing it.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const result = await collection.orderBy("createdAt", "desc").skip((page - 1) * pageSize).limit(pageSize).get();
+      const checked = await Promise.all(result.data.map(closeExpiredOrderIfNeeded));
+      if (checked.every((order) => order && order.status === ORDER_STATUS.PENDING_PAYMENT
+        && (order.economicDomain !== "V3" || !isExpiredPendingOrder(order)))) {
+        const count = await collection.count();
+        return { list: checked.map(toListItem), economicDomain: params.economicDomain === "V3" ? "V3" : "",
+          receiptDue: false, page, pageSize, total: count.total, hasMore: page * pageSize < count.total };
+      }
+    }
+    throw createBusinessError("ORDER_LIST_REFRESH_REQUIRED", "订单状态正在更新，请重试");
+  }
+  let sorted = params.receiptDue === true
+    ? collection.orderBy("shippedAt", "asc").orderBy("_id", "asc")
+    : collection.orderBy("createdAt", "desc");
+  if (formal && params.receiptDue !== true) sorted = sorted.orderBy("_id", "desc");
   const [countResult, listResult] = await Promise.all([
-    collection.count(),
-    collection.orderBy("createdAt", "desc").skip((page - 1) * pageSize).limit(pageSize).get()
+    collection.count(), sorted.skip((page - 1) * pageSize).limit(pageSize).get()
   ]);
-  const checkedOrders = await Promise.all(listResult.data.map(closeExpiredOrderIfNeeded));
-  const list = status === ORDER_STATUS.PENDING_PAYMENT
-    ? checkedOrders.filter((order) => order.status === ORDER_STATUS.PENDING_PAYMENT)
-    : checkedOrders;
+  const list = formal ? listResult.data : await Promise.all(listResult.data.map(closeExpiredOrderIfNeeded));
+  const historyOnly = formal && params.historyOnly === true;
+  if (historyOnly && list.some((order) => !isHistoricalOrder(order))) {
+    throw createBusinessError("HISTORICAL_ORDER_SCOPE_INVALID", "历史订单范围异常，请联系管理员");
+  }
   return {
-    list: list.map(toListItem),
+    list: list.map((order) => formal ? { ...toListItem(order), paymentExpired: isExpiredPendingOrder(order) } : toListItem(order)),
+    economicDomain: !historyOnly && (formal || params.receiptDue === true || params.economicDomain === "V3") ? "V3" : "",
+    ...(formal ? { formalOrder: true, historyOnly } : {}),
+    receiptDue: params.receiptDue === true,
     page,
     pageSize,
     total: countResult.total,
@@ -392,52 +520,236 @@ async function listOrders(params, context) {
   };
 }
 
-async function getOrder(params, context) {
+async function getOrder(params, context, { formal = false, formalPayment = false, formalOrder = false } = {}) {
   await requireAdmin(context);
-  return { order: await closeExpiredOrderIfNeeded(await getOrderById(getOrderId(params.orderId))) };
+  const found = await getOrderById(getOrderId(params.orderId));
+  if (formalOrder && isHistoricalOrder(found)) {
+    return { order: historicalOrderDetail(found), formalOrder: true, historyOnly: true };
+  }
+  if (formal && !isFormalOrder(found)) throw createBusinessError("PAYMENT_ENVIRONMENT_MISMATCH", "该订单不属于正式 V3");
+  const order = formal ? found : await closeExpiredOrderIfNeeded(found);
+  let receiptTasks = null;
+  let referralAtReceipt = null;
+  if (order.economicDomain === "V3" && order.status === "RECEIVED") {
+    try {
+      const eventId = `ORDER_RECEIVED:${order._id}`;
+      const result = await db.collection("v3EconomicTasks").where({ eventId, domain: "V3" }).limit(10).get();
+      const kinds = ["LIFETIME", "DIRECT_RECRUIT"];
+      if (formal) kinds.push("MARKET_FORMAL");
+      else kinds.push("DIRECT_SIMULATION", "NATIONAL_SIMULATION", "MARKET_SIMULATION");
+      receiptTasks = kinds.map((kind) => {
+        const matches = result.data.filter((task) => task.kind === kind && task._id === `V3_TASK:${kind}:${eventId}` && matchesFundDomain(task, formal));
+        const task = matches.length === 1 ? matches[0] : null;
+        return { kind, status: task && ["DONE", "PENDING"].includes(task.status) ? task.status : "UNKNOWN",
+          lastErrorCode: task && /^[A-Z0-9_]{1,80}$/.test(task.lastErrorCode || "") ? task.lastErrorCode : "" };
+      });
+    } catch (_) { receiptTasks = null; }
+    try {
+      const eventId = `ORDER_RECEIVED:${order._id}`;
+      const scope = formal ? { fundDomain: "FORMAL", isTestData: false } : {};
+      const events = await db.collection("v3EconomicEvents").where({ ...scope, _id: eventId, domain: "V3",
+        type: "ORDER_RECEIVED", orderId: order._id, buyerMemberId: order.buyerMemberId }).limit(1).get();
+      const event = events.data[0];
+      const ancestors = event?.ancestorMemberIds;
+      if (matchesFundDomain(event, formal) && Array.isArray(ancestors)
+        && new Set(ancestors).size === ancestors.length && !ancestors.includes(order.buyerMemberId)
+        && ancestors.every((id) => typeof id === "string" && id.startsWith("V3_MEMBER:") && id.length > "V3_MEMBER:".length)) {
+        referralAtReceipt = { ancestorUserIds: ancestors.map((id) => id.slice("V3_MEMBER:".length)) };
+      }
+    } catch (_) { referralAtReceipt = null; }
+  }
+  return { order, paymentReviewVersion: paymentReviewVersion(order), receiptTasks, referralAtReceipt,
+    canRegisterUnpaidAcceptance: formalOrder && order._id === require("./unpaid-acceptance").orderId && !order.economicExclusion,
+    ...(formal ? { formalOrder: true, formalPaymentReview: formalPayment } : {}) };
 }
 
-async function confirmPayment(params, context) {
+async function manageV3AfterSales(params, context, formal) {
   const identity = await requireAdmin(context);
   const orderId = getOrderId(params.orderId);
-  const result = await db.runTransaction(async (transaction) => {
+  const order = await getOrderById(orderId);
+  assertV3OrderWritable(order, formal);
+  const scope = { domain: "V3", fundDomain: formal ? "FORMAL" : "TEST_SIMULATION", isTestData: !formal,
+    action: "V3_AFTER_SALES_NOTE", targetType: "ORDER", targetId: orderId };
+  if (params.action === "listV3AfterSalesNotes") {
+    const page = normalizePage(params.page, 1);
+    if (page > 1000) throw createBusinessError("INVALID_REQUEST", "页码超出范围");
+    const query = db.collection(AUDIT_LOGS).where(scope);
+    const [count, result] = await Promise.all([query.count(), query.orderBy("createdAt", "desc").orderBy("_id", "desc")
+      .skip((page - 1) * 10).limit(10).get()]);
+    return { formal, total: count.total, list: result.data.map(({ _id, note, createdAt, operatorIdMasked }) =>
+      ({ _id, note, createdAt, operatorIdMasked })) };
+  }
+  const note = normalizeText(params.note, 500, "售后备注");
+  const requestId = typeof params.requestId === "string" ? params.requestId : "";
+  const operatorId = identity.uid || identity.openId;
+  if (!note || !/^[a-z0-9-]{12,64}$/i.test(requestId) || !operatorId) {
+    throw createBusinessError("INVALID_REQUEST", "请填写有效的售后备注");
+  }
+  const operator = createHash("sha256").update((identity.uid ? "uid:" : "openid:") + operatorId).digest("hex").slice(0, 12);
+  const _id = `V3_AFTER_SALES:${createHash("sha256").update(JSON.stringify([orderId, operator, requestId])).digest("hex")}`;
+  await runTransactionWithRetry(db, async (tx) => {
+    const collection = tx.collection(AUDIT_LOGS);
+    const existing = (await collection.where({ _id }).limit(1).get()).data[0];
+    if (existing) {
+      if (existing.note !== note || Object.entries(scope).some(([key, value]) => existing[key] !== value)) {
+        throw createBusinessError("INVALID_REQUEST", "此记录已提交，请刷新后核对");
+      }
+      return;
+    }
+    await collection.add({ data: { ...scope, _id, note, operatorIdMasked: operator, createdAt: db.serverDate() } });
+  }, { step: "v3-admin-after-sales-note" });
+  return { formal, saved: true };
+}
+
+function paymentReviewVersion(order) {
+  const declaration = order && order.paymentDeclaration;
+  const timestamp = declaration && declaration.declaredAt != null ? new Date(declaration.declaredAt).getTime() : NaN;
+  const number = order && order.thirdPartyTransactionNoNormalized;
+  if (!Number.isFinite(timestamp) || typeof number !== "string" || !number) return "";
+  const paymentTime = declaration.paymentTime == null ? null : new Date(declaration.paymentTime).getTime();
+  if (paymentTime !== null && !Number.isFinite(paymentTime)) return "";
+  return createHash("sha256").update(JSON.stringify([order._id, timestamp, number, declaration.payerName,
+    paymentTime, declaration.proofImage, declaration.amountFen, order.payAmountFen])).digest("hex");
+}
+
+function assertPaymentReviewVersion(order, version) {
+  const current = paymentReviewVersion(order);
+  if (!current || typeof version !== "string" || version !== current) {
+    throw createBusinessError("PAYMENT_DECLARATION_CHANGED", "付款申报已更新或缺少核验信息，请刷新订单后重新审核");
+  }
+}
+
+async function confirmPayment(params, context, formal = false) {
+  const identity = await requireAdmin(context);
+  const confirmedBy = identity.uid || identity.openId || "";
+  const orderId = getOrderId(params.orderId);
+  const result = await runTransactionWithRetry(db, async (transaction) => {
     const order = await getTransactionOrder(transaction, orderId);
+    assertV3OrderWritable(order, formal);
+    if (formal && order.paymentReview?.status === "CONFIRMED") {
+      assertPaymentReviewVersion(order, params.paymentReviewVersion);
+      const evidence = await recordFormalPaymentEvidence({ transaction, order, confirmedBy, confirmedAt: new Date(),
+        reviewVersion: params.paymentReviewVersion, actualAmountFen: params.actualAmountFen, actualTransactionNo: params.actualTransactionNo, bankReceivedDate: params.bankReceivedDate, bankVoucherRef: params.bankVoucherRef });
+      if (evidence.created) throw createBusinessError("V3_FORMAL_PAYMENT_EVIDENCE_CONFLICT", "正式到账凭据异常");
+      return { previousOrder: order, referral: { bound: false, reason: "PENDING_RECEIPT" }, replayed: true };
+    }
     if (order.status !== ORDER_STATUS.PAYMENT_REVIEW || !canTransition(order.status, ORDER_STATUS.PAID)) {
       throw createBusinessError("INVALID_ORDER_STATUS", "当前订单不允许确认到账");
     }
+    assertPaymentReviewVersion(order, params.paymentReviewVersion);
+    const confirmedAt = new Date();
+    let paymentEvidence;
     const buyer = await getTransactionUserByOpenid(transaction, order.openid);
-    if (!buyer || buyer.participantStatus === "INACTIVE") {
+    if (!buyer || (order.economicDomain !== "V3" && buyer.participantStatus === "INACTIVE") || (order.economicDomain === "V3" && buyer.status !== "active")) {
       throw createBusinessError("PARTICIPANT_INACTIVE", "已退出成员不能确认新的有效订单");
     }
     const userId = buyer._id;
     if (!userId) throw createBusinessError("USER_NOT_FOUND", "订单用户不存在");
-    const referral = await bindReferralInTransaction({ db, transaction, userId, orderId: order._id, orderNo: order.orderNo });
-    await transaction.collection(ORDERS).doc(order._id).update({
+    if (order.economicDomain === "V3") {
+      if (order.buyerUserId !== userId || order.buyerMemberId !== `V3_MEMBER:${userId}`
+        || order.businessBaseline !== "V3-BUSINESS-BASELINE-20261031-REV2") {
+        throw createBusinessError("V3_ORDER_IDENTITY_INVALID", "订单会员归属异常");
+      }
+      const [members, identities] = await Promise.all([
+        transaction.collection("v3EconomicMembers").where({ _id: order.buyerMemberId }).limit(1).get(),
+        transaction.collection("v3InitialMemberIdentities").where({ _id: `INITIAL_MEMBER:${userId}` }).limit(1).get()
+      ]);
+      const member = members.data[0];
+      const proof = identities.data[0];
+      if (!member || member.domain !== "V3" || member.userId !== userId || !proof || proof.domain !== "V3"
+        || proof.memberId !== order.buyerMemberId || proof.userId !== userId || proof.type !== "INITIAL_MEMBER"
+        || proof.level !== "MEMBER" || !proof.createdAt || !proof.effectiveAt) {
+        throw createBusinessError("V3_MEMBER_NOT_READY", "订单会员凭证异常");
+      }
+      const items = Array.isArray(order.items) ? order.items : [];
+      const invalidItem = items.some((item) => !item || item.productType !== "PACKAGE"
+        || !Number.isSafeInteger(item.priceFen) || item.priceFen <= 0 || !Number.isSafeInteger(item.quantity) || item.quantity <= 0
+        || !Number.isSafeInteger(item.subtotalFen) || item.subtotalFen !== item.priceFen * item.quantity);
+      const itemTotal = items.reduce((total, item) => total + (item && Number.isSafeInteger(item.subtotalFen) ? item.subtotalFen : 0), 0);
+      if (!order.paymentDeclaration || !items.length || invalidItem || !Number.isSafeInteger(itemTotal)
+        || !Number.isSafeInteger(order.goodsAmountFen) || order.goodsAmountFen <= 0 || itemTotal !== order.goodsAmountFen
+        || order.freightFen !== 0 || order.payAmountFen !== order.goodsAmountFen) {
+        throw createBusinessError("V3_PAYMENT_EVIDENCE_INVALID", "订单金额或付款声明异常");
+      }
+      // Reject invalid immutable package evidence before stock is deducted.
+      const evidence = { packageCode: order.packageCode, amountFen: itemTotal,
+        rewardConfigSnapshot: order.rewardConfigSnapshot, performanceConfigSnapshot: order.performanceConfigSnapshot };
+      const known = isKnownPackageOrder(order, evidence);
+      const configured = !known && isConfiguredPackageOrder(order, evidence);
+      const performance = order.performanceConfigSnapshot;
+      if ((!known && !configured) || (known && (!order.rewardConfigSnapshot || order.rewardConfigSnapshot.directEligible !== true
+        || !performance || performance.teamPerformanceEligible !== true || performance.agentUpgradeEligible !== true
+        || performance.directRecruitEligible !== ["PRINCIPAL", "PARTNER"].includes(order.packageCode)))) {
+        throw createBusinessError("V3_PACKAGE_CONFIGURATION_NOT_READY", "订单套餐快照不符合 V3 规则，未确认到账或扣减库存");
+      }
+      if (formal) {
+        paymentEvidence = await recordFormalPaymentEvidence({ transaction, order, confirmedBy, confirmedAt,
+          reviewVersion: params.paymentReviewVersion, actualAmountFen: params.actualAmountFen, actualTransactionNo: params.actualTransactionNo, bankReceivedDate: params.bankReceivedDate, bankVoucherRef: params.bankVoucherRef });
+      } else {
+        const transactionNo = order.thirdPartyTransactionNoNormalized;
+        const declaration = order.paymentDeclaration;
+        if (typeof transactionNo !== "string" || !/^TEST_TX_\S+$/.test(transactionNo)
+          || declaration.thirdPartyTransactionNoNormalized !== transactionNo
+          || declaration.thirdPartyTransactionNo !== transactionNo || declaration.amountFen !== order.payAmountFen) {
+          throw createBusinessError("INVALID_TEST_TRANSACTION", "测试付款申报或交易号异常");
+        }
+        const claimId = `PAYMENT_TX:${createHash("sha256").update(transactionNo).digest("hex")}`;
+        const claims = await transaction.collection("paymentTransactionClaims").where({ _id: claimId }).limit(1).get();
+        const claim = claims.data[0];
+        if (!claim || claim.status !== "ACTIVE" || claim.orderId !== order._id || claim.normalizedTransactionNo !== transactionNo) {
+          throw createBusinessError("INVALID_TEST_TRANSACTION", "测试交易号归属异常");
+        }
+      }
+      const seenProducts = new Set();
+      for (const item of items) {
+        if (typeof item.productId !== "string" || !item.productId.trim() || seenProducts.has(item.productId)) {
+          throw createBusinessError("V3_STOCK_ITEM_INVALID", "订单商品信息异常，无法扣减库存");
+        }
+        seenProducts.add(item.productId);
+        const found = await transaction.collection("products").where({ _id: item.productId }).limit(1).get();
+        const product = found.data[0];
+        if (!product || product.economicDomain !== "V3" || (formal && !matchesFundDomain(product, true))
+          || !Number.isSafeInteger(product.stock) || product.stock < item.quantity) {
+          throw createBusinessError("INSUFFICIENT_STOCK", "库存不足或商品不可用，请先核对库存");
+        }
+        const updated = await transaction.collection("products").doc(item.productId).update({ data: { stock: product.stock - item.quantity, updatedAt: db.serverDate() } });
+        if (updated?.stats && updated.stats.updated !== 1) throw createBusinessError("V3_STOCK_ITEM_INVALID", "扣减库存失败，请重试");
+      }
+    }
+    const referral = { bound: false, reason: "PENDING_RECEIPT" };
+    const updated = await transaction.collection(ORDERS).doc(order._id).update({
       data: {
         status: ORDER_STATUS.PAID,
+        stockDeductedAt: db.serverDate(),
         paidAt: db.serverDate(),
         paymentReview: command.set(Object.assign({}, order.paymentReview || {}, {
           status: "CONFIRMED",
-          confirmedBy: identity.uid || identity.openId || "",
-          confirmedAt: db.serverDate(),
-          message: "运营人员已确认第三方到账"
+          confirmedBy,
+          confirmedAt,
+          ...(formal ? { evidenceId: paymentEvidence.evidenceId, reviewVersion: params.paymentReviewVersion, message: "已核实实际到账" }
+            : { message: "测试环境已模拟确认到账" })
         })),
         updatedAt: db.serverDate()
       }
     });
+    if (updated?.stats && updated.stats.updated !== 1) throw createBusinessError("ORDER_NOT_FOUND", "订单状态更新失败，请重试");
     await writeOrderAudit(transaction, identity, "PAYMENT_CONFIRMED", order, ORDER_STATUS.PAID, { requestId: params.requestId });
     return { previousOrder: order, referral };
-  });
+  }, { step: "v3-confirm-payment" });
   const data = result.result || result;
   const updated = await getOrderById(orderId);
-  logStatusChange(data.previousOrder, ORDER_STATUS.PAID, "confirmPayment");
-  logAdminAction(identity, data.previousOrder, ORDER_STATUS.PAID, "confirmPayment");
+  if (!data.replayed) {
+    logStatusChange(data.previousOrder, ORDER_STATUS.PAID, "confirmPayment");
+    logAdminAction(identity, data.previousOrder, ORDER_STATUS.PAID, "confirmPayment");
+  }
   return { order: updated, referral: data.referral };
 }
 
-async function rejectPaymentDeclaration(params, context) {
+async function rejectPaymentDeclaration(params, context, formal = false) {
   const identity = await requireAdmin(context);
   const order = await getOrderById(getOrderId(params.orderId));
+  assertV3OrderWritable(order, formal);
+  assertPaymentReviewVersion(order, params.paymentReviewVersion);
   const reason = normalizeText(params.reason, 300, "退回原因");
   const updated = await transitionOrderWithAudit(
     identity,
@@ -445,9 +757,18 @@ async function rejectPaymentDeclaration(params, context) {
     ORDER_STATUS.PAYMENT_REVIEW,
     ORDER_STATUS.PENDING_PAYMENT,
     "PAYMENT_RETURNED",
-    { paymentReview: Object.assign({}, order.paymentReview || {}, { status: "REJECTED", reason, reviewedBy: identity.uid || identity.openId || "", reviewedAt: db.serverDate() }) }
+    { paymentReview: Object.assign({}, order.paymentReview || {}, { status: "REJECTED", reason, reviewedBy: identity.uid || identity.openId || "", reviewedAt: new Date() }) },
+    params.paymentReviewVersion,
+    formal
   );
   return { order: updated };
+}
+
+async function rejectUnconfirmedRefundAction(params, context) {
+  await requireAdmin(context);
+  const order = await getOrderById(getOrderId(params.orderId));
+  assertV3OrderWritable(order);
+  throw createBusinessError("V3_REFUND_POLICY_UNCONFIRMED", "V3 异常售后处理规则待确认，当前仅可查看记录");
 }
 
 async function approveRefund(params, context) {
@@ -529,20 +850,20 @@ async function confirmRefunded(params, context) {
   return { order: updated };
 }
 
-async function uploadPaymentQr(params, context) {
+async function uploadPaymentQr(params, context, formal = false) {
   const identity = await requireAdmin(context);
-  const image = decodePaymentQr(params);
+  const image = decodePaymentQr(params, formal || params.v3Settings === true);
   const cloudPath = `payment-qrs/${Date.now()}_${Math.random().toString(36).slice(2, 10)}.${image.extension}`;
   const uploaded = await cloud.uploadFile({ cloudPath, fileContent: image.fileContent });
   console.log("[payment-qr-upload]", JSON.stringify({ operatorType: identity.uid ? "uid" : "openid", timestamp: new Date().toISOString() }));
   return { fileID: uploaded.fileID };
 }
 
-async function shipOrder(params, context) {
+async function shipOrder(params, context, formal = false) {
   const identity = await requireAdmin(context);
   const order = await getOrderById(getOrderId(params.orderId));
   const shippingInfo = normalizeShippingInfo(params);
-  const updated = await transitionOrder(
+  const updated = await transitionOrderWithAudit(
     identity,
     order,
     ORDER_STATUS.PAID,
@@ -551,9 +872,82 @@ async function shipOrder(params, context) {
     {
       shippingInfo,
       shippedAt: db.serverDate()
-    }
+    },
+    undefined,
+    formal
   );
   return { order: updated };
+}
+
+async function listPendingV3Tasks(params, context) {
+  await requireAdmin(context);
+  const page = normalizePage(params.page, 1);
+  if (page > 1000) throw createBusinessError("INVALID_REQUEST", "页码超出范围");
+  const pageSize = Math.min(normalizePage(params.pageSize, 20), MAX_PAGE_SIZE);
+  const collection = db.collection("v3EconomicTasks").where({ domain: "V3", status: "PENDING" });
+  const [count, result] = await Promise.all([
+    collection.count(),
+    collection.orderBy("createdAt", "asc").orderBy("_id", "asc").skip((page - 1) * pageSize).limit(pageSize).get()
+  ]);
+  return { page, pageSize, total: count.total, list: result.data.map((task) => {
+    const eventId = typeof task.eventId === "string" ? task.eventId : "";
+    const orderId = eventId.startsWith("ORDER_RECEIVED:") ? eventId.slice("ORDER_RECEIVED:".length) : "";
+    return { _id: task._id, kind: task.kind, orderId, attempts: task.attempts, lastErrorCode: task.lastErrorCode || "", createdAt: task.createdAt };
+  }) };
+}
+
+async function processV3DueReceipt(params, context, formal = false) {
+  const identity = await requireAdmin(context);
+  const operatorId = String(identity.uid || identity.openId || "").trim();
+  if (!operatorId) throw createBusinessError("ADMIN_FORBIDDEN", "无法确认管理员身份");
+  const receipt = await autoReceiveV3Order({ db, orderId: getOrderId(params.orderId), runtimeContext: context, formal, actor: { type: "ADMIN", id: operatorId } });
+  if (!receipt.eventId) return { receipt, processing: null };
+  const args = { db, eventId: receipt.eventId, runtimeContext: context, formal };
+  const processing = {};
+  const handlers = [["lifetime", "LIFETIME", recordV3LifetimePerformance], ["directRecruit", "DIRECT_RECRUIT", recordV3DirectRecruit]];
+  if (formal) handlers.push(["marketFormal", "MARKET_FORMAL", recordFormalTeamSource]);
+  else handlers.push(
+    ["directSimulation", "DIRECT_SIMULATION", createSimulatedDirectReward], ["nationalSimulation", "NATIONAL_SIMULATION", recordV3SimulatedNationalSale],
+    ["marketSimulation", "MARKET_SIMULATION", recordSimulatedMarkets]);
+  for (const [key, kind, handler] of handlers) {
+    const taskId = `V3_TASK:${kind}:${receipt.eventId}`;
+    const scope = { _id: taskId, domain: "V3", kind, eventId: receipt.eventId, status: "PENDING",
+      ...(formal ? { fundDomain: "FORMAL", isTestData: false } : {}) };
+    let matched = false;
+    try {
+      const taskResult = await db.collection("v3EconomicTasks").where({ _id: taskId }).limit(1).get();
+      const task = taskResult.data[0];
+      if (!task && kind === "MARKET_SIMULATION") {
+        const event = await db.collection("v3EconomicEvents").where({ _id: receipt.eventId }).limit(1).get();
+        if (event.data[0] && event.data[0].marketTaskRequired !== true) { processing[key] = { success: false, code: "V3_MARKET_TASK_MISSING" }; continue; }
+      }
+      if (!matchesFundDomain(task, formal) || task.domain !== "V3" || task.kind !== kind || task.eventId !== receipt.eventId
+        || !["PENDING", "DONE"].includes(task.status)) {
+        throw Object.assign(new Error("V3_TASK_INVALID"), { code: "V3_TASK_INVALID" });
+      }
+      matched = true;
+      const result = await handler(args);
+      if (task.status === "PENDING") {
+        await db.collection("v3EconomicTasks").where(scope)
+          .update({ data: { status: "DONE", completedAt: db.serverDate(), updatedAt: db.serverDate() } });
+        const checked = await db.collection("v3EconomicTasks").where({ _id: taskId }).limit(1).get();
+        if (!matchesFundDomain(checked.data[0], formal) || checked.data[0].status !== "DONE" || checked.data[0].domain !== "V3"
+          || checked.data[0].kind !== kind || checked.data[0].eventId !== receipt.eventId) throw Object.assign(new Error("V3_TASK_UPDATE_FAILED"), { code: "V3_TASK_UPDATE_FAILED" });
+      }
+      processing[key] = { success: true, result };
+    }
+    catch (error) {
+      const code = String(error && error.code || "PROCESSING_FAILED");
+      processing[key] = { success: false, code: /^[A-Z0-9_]{1,80}$/.test(code) ? code : "PROCESSING_FAILED" };
+      if (!matched) { processing[key].failureRecorded = false; continue; }
+      try {
+        const audit = await db.collection("v3EconomicTasks").where(scope)
+          .update({ data: { attempts: command.inc(1), lastErrorCode: processing[key].code, lastAttemptAt: db.serverDate(), updatedAt: db.serverDate() } });
+        processing[key].failureRecorded = !!(audit.stats && audit.stats.updated === 1);
+      } catch (_) { processing[key].failureRecorded = false; }
+    }
+  }
+  return { receipt, processing, economicProcessingComplete: Object.values(processing).every((item) => item.success) };
 }
 
 async function getAdminStatus(context) {
@@ -569,29 +963,55 @@ async function getDashboardStats(context) {
     db.collection("products").where({ enabled: true }).count(),
     db.collection("products").where({ stock: command.lte(lowStockThreshold) }).count(),
     db.collection(ORDERS).count(),
-    db.collection(ORDERS).where({ status: ORDER_STATUS.PENDING_PAYMENT }).count(),
-    db.collection(ORDERS).where({ status: ORDER_STATUS.PAID }).count()
+    db.collection(ORDERS).where({ economicDomain: "V3", status: ORDER_STATUS.PENDING_PAYMENT }).count(),
+    db.collection(ORDERS).where({ economicDomain: "V3", status: ORDER_STATUS.PAID }).count(),
+    db.collection(ORDERS).where({ economicDomain: "V3", status: ORDER_STATUS.PAYMENT_REVIEW }).count()
   ]);
   return {
     productCount: results[0].total,
     enabledProductCount: results[1].total,
     lowStockProductCount: results[2].total,
     orderCount: results[3].total,
+    actionableOrderDomain: "V3",
     pendingPaymentCount: results[4].total,
     paidCount: results[5].total,
+    paymentReviewCount: results[6].total,
     lowStockThreshold
   };
 }
 
 exports.main = async (event = {}, context = {}) => {
+  const test = isTestRuntime(process.env, context);
+  const formalPayment = isFormalPaymentRuntime(process.env, context);
+  const formalOrder = isFormalOrderRuntime(process.env, context);
+  const formal = formalPayment || formalOrder;
+  if (!test && !formal) return failure("TEST_ENVIRONMENT_REQUIRED", "当前环境未启用订单管理服务");
   try {
     const params = getParams(event);
+    if ((test || formalOrder) && ["listV3AfterSalesNotes", "addV3AfterSalesNote"].includes(params.action)) {
+      return success(await manageV3AfterSales(params, context, formalOrder));
+    }
+    if (formal) {
+      if (formalOrder && params.action === "registerUnpaidAcceptance") {
+        const identity = await requireAdmin(context);
+        return success(await require("./unpaid-acceptance").registerUnpaidAcceptance({ db, operator: identity.uid || identity.openId, runtimeContext: context }));
+      }
+      if (formalOrder && params.action === "listOrders") return success(await listOrders(params, context, true));
+      if (formalPayment && params.action === "uploadPaymentQr") return success(await uploadPaymentQr(params, context, true));
+      if (formalPayment && params.action === "confirmFormalPayment") return success(await confirmPayment(params, context, true));
+      if (formalPayment && params.action === "rejectFormalPaymentDeclaration") return success(await rejectPaymentDeclaration(params, context, true));
+      if (formalOrder && params.action === "shipOrder") return success(await shipOrder(params, context, true));
+      if (formalOrder && params.action === "processV3DueReceipt") return success(await processV3DueReceipt(params, context, true));
+      if (params.action === "getOrder") return success(await getOrder(params, context, { formal, formalPayment, formalOrder }));
+      return failure("INVALID_REQUEST", "不支持的请求类型");
+    }
     let data;
     switch (params.action) {
       case "getAdminStatus":
         data = await getAdminStatus(context);
         break;
       case "listOrders":
+        if (params.historyOnly === true) return failure("INVALID_REQUEST", "当前环境未开放历史订单查询");
         data = await listOrders(params, context);
         break;
       case "getOrder":
@@ -604,19 +1024,21 @@ exports.main = async (event = {}, context = {}) => {
         data = await rejectPaymentDeclaration(params, context);
         break;
       case "approveRefund":
-        data = await approveRefund(params, context);
-        break;
       case "rejectRefund":
-        data = await rejectRefund(params, context);
-        break;
       case "confirmRefunded":
-        data = await confirmRefunded(params, context);
+        data = await rejectUnconfirmedRefundAction(params, context);
         break;
       case "uploadPaymentQr":
         data = await uploadPaymentQr(params, context);
         break;
       case "shipOrder":
         data = await shipOrder(params, context);
+        break;
+      case "processV3DueReceipt":
+        data = await processV3DueReceipt(params, context);
+        break;
+      case "listPendingV3Tasks":
+        data = await listPendingV3Tasks(params, context);
         break;
       case "getDashboardStats":
         data = await getDashboardStats(context);
@@ -629,7 +1051,20 @@ exports.main = async (event = {}, context = {}) => {
     if (error.isBusinessError) {
       return failure(error.code, error.message);
     }
-    console.error("adminOrderApi failed", error);
+    if (error.code === "TRANSACTION_BUSY" || error.code === "TRANSACTION_CONFLICT") {
+      return failure(error.code, "操作繁忙，请稍后重试");
+    }
+    if (error.code === "V3_RECEIPT_PACKAGE_INVALID") {
+      return failure(error.code, "订单套餐快照不符合 V3 规则，未确认收货，请联系管理员核对");
+    }
+    if (error.code === "V3_REFERRAL_CYCLE") {
+      return failure("V3_REFERRAL_CYCLE", "推荐关系存在循环，请核对会员邀请码后重试");
+    }
+    if (error.code === "V3_REFERRAL_MEMBER_INVALID") {
+      return failure(error.code, "会员身份凭证或生效时间异常，未确认收货，请联系管理员核对");
+    }
+    if (formal) console.error("adminOrderApi formal request failed");
+    else console.error("adminOrderApi failed", error);
     return failure("INTERNAL_ERROR", "订单管理服务暂不可用，请稍后重试");
   }
 };

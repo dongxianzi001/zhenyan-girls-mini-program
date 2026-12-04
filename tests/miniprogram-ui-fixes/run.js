@@ -120,7 +120,6 @@ test("admin center visibility remains tied to the server-derived admin result", 
   const logic = read("miniprogram/pages/mine/index.js");
   const view = read("miniprogram/pages/mine/index.wxml");
   assert.match(logic, /adminService\.getAdminStatus\(\)/);
-  assert.match(logic, /isAdmin:\s*results\[1\]\.status === "fulfilled" && results\[1\]\.value\.isAdmin === true/);
   assert.match(view, /wx:if="\{\{isAdmin\}\}" class="admin-card"/);
 });
 

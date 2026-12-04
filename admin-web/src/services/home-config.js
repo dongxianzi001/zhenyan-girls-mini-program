@@ -4,8 +4,8 @@ export async function getHomeConfig() {
   return callCloudFunction("adminHomeConfigApi", { action: "getHomeConfig" });
 }
 
-export async function saveHomeConfig(config) {
-  return callCloudFunction("adminHomeConfigApi", { action: "updateHomeConfig", config });
+export async function saveHomeConfig(config, expectedRevision) {
+  return callCloudFunction("adminHomeConfigApi", { action: "updateHomeConfig", config, expectedRevision });
 }
 
 export async function uploadHomeHero(fileBase64, mimeType) {

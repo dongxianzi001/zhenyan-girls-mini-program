@@ -8,9 +8,11 @@ import { assertAdminProductionConfig, resolveAdminEnvironment } from "./environm
 
 const runtimeConfig = {
   mode: import.meta.env.MODE,
+  isBuild: import.meta.env.PROD,
   appEnv: import.meta.env.VITE_APP_ENV,
   configuredEnvId: import.meta.env.VITE_CLOUDBASE_ENV_ID,
-  publishableKey: import.meta.env.VITE_CLOUDBASE_PUBLISHABLE_KEY
+  publishableKey: import.meta.env.VITE_CLOUDBASE_PUBLISHABLE_KEY,
+  formalRelease: import.meta.env.VITE_V3_FORMAL_ADMIN_RELEASE
 };
 
 assertAdminProductionConfig(runtimeConfig);

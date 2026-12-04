@@ -1,12 +1,38 @@
 <view class="reward-page">
-  <view class="reward-hero"><text>当前可申请结算金额</text><text class="hero-amount">¥{{summary.availableYuan}}</text><view class="hero-meta"><view><text>待结算奖励</text><text>¥{{summary.pendingYuan}}</text></view><view><text>累计奖励</text><text>¥{{summary.settledYuan}}</text></view></view><view wx:if="{{summary.zeroBalance && summary.withdrawEnabled}}" class="eligibility-status"><text>当前暂无可申请结算奖励</text><text>最低单次结算金额 ¥{{summary.minimumYuan}}。奖励结算入账且可申请金额达到 ¥{{summary.minimumYuan}} 后，即可提交结算申请。</text></view><view wx:elif="{{summary.belowMinimum && summary.withdrawEnabled}}" class="eligibility-status"><text>当前可申请结算：¥{{summary.availableYuan}}</text><text>距离最低结算金额 ¥{{summary.minimumYuan}} 还差 ¥{{summary.shortfallYuan}}，当前暂不能提交结算申请。</text></view><view wx:elif="{{!summary.withdrawEnabled}}" class="eligibility-status"><text>结算申请暂未开放</text><text>规则仍可在下方查看，开放时间请留意平台通知。</text></view><view class="hero-actions"><button wx:if="{{summary.canApply}}" class="withdraw-button" bindtap="openWithdraw">申请结算</button><button bindtap="openWallet">结算记录</button></view><text class="settlement-note">页面金额为系统奖励结算记录，实际打款由平台审核后通过外部渠道完成。</text></view>
-  <view class="settlement-rules"><text class="rules-title">结算规则</text><view class="rule-row"><text>当前可申请结算金额</text><text>¥{{summary.availableYuan}}</text></view><view class="rule-row"><text>最低单次结算金额</text><text>¥{{summary.minimumYuan}}</text></view><view class="rule-row"><text>单次最高金额</text><text>{{summary.maximumRuleText}}</text></view><view class="rule-row"><text>每日申请次数</text><text>不限</text></view><view class="rule-row"><text>申请时间</text><text>全天 24 小时</text></view><view class="rule-row"><text>审核时间</text><text>一般 1–2 个工作日</text></view><view class="rule-row"><text>到账时间</text><text>外部打款完成后预计 0–2 个工作日，具体以收款银行处理时间为准</text></view><view class="rule-row"><text>手续费</text><text>平台不收取结算手续费</text></view><view class="rule-row"><text>打款方式</text><text>审核通过后，通过用户填写的本人银行账户外部打款</text></view><view class="rule-note-line">提交后申请金额进入处理中，同一额度不可重复申请；申请驳回后冻结金额自动释放并重新计入可申请额度。</view></view>
+  <view wx:if="{{formalMode || releaseExperience}}" class="reward-hero wallet-overview">
+    <text wx:if="{{summaryLoading}}">正在加载奖励钱包</text>
+    <text wx:elif="{{summaryError}}" bindtap="loadSummary">{{summaryError}}</text>
+    <block wx:else>
+      <text>可提现余额</text><text class="hero-amount">{{summary.availableText}}</text>
+      <view class="hero-meta"><view><text>待结算奖励</text><text>{{summary.pendingText}}</text></view><view><text>提现中金额</text><text>{{summary.inProgressText}}</text></view></view>
+      <text class="settlement-note" wx:if="{{!summary.canApply}}">{{summary.eligibilityMessage}}</text>
+    </block>
+    <view wx:if="{{formalMode}}" class="hero-actions">
+      <button class="withdraw-button" bindtap="openWithdraw">申请提现</button>
+      <button class="withdraw-records-link" bindtap="openWallet">提现记录</button>
+    </view>
+  </view>
+  <block wx:else>
+  <view class="reward-hero"><text wx:if="{{summaryLoading}}">正在加载结算摘要</text><text wx:elif="{{summaryError}}" bindtap="loadSummary">{{summaryError}}</text><block wx:else><block wx:if="{{summary.withdrawEnabled}}"><text>当前可申请结算金额</text><text class="hero-amount">¥{{summary.availableYuan}}</text></block><block wx:else><text>奖励结算暂未开放</text><text class="settlement-note">历史奖励仅供查询，模拟奖励不可提现。</text></block><view class="hero-meta"><view><text>历史待结算奖励</text><text>¥{{summary.pendingYuan}}</text></view><view><text>历史已结算奖励</text><text>¥{{summary.settledYuan}}</text></view></view><view wx:if="{{summary.zeroBalance && summary.withdrawEnabled}}" class="eligibility-status"><text>当前暂无可申请结算奖励</text><text>最低单次结算金额 ¥{{summary.minimumYuan}}。奖励结算入账且可申请金额达到 ¥{{summary.minimumYuan}} 后，即可提交结算申请。</text></view><view wx:elif="{{summary.belowMinimum && summary.withdrawEnabled}}" class="eligibility-status"><text>当前可申请结算：¥{{summary.availableYuan}}</text><text>距离最低结算金额 ¥{{summary.minimumYuan}} 还差 ¥{{summary.shortfallYuan}}，当前暂不能提交结算申请。</text></view><view class="hero-actions"><button wx:if="{{summary.canApply}}" class="withdraw-button" bindtap="openWithdraw">申请结算</button><button bindtap="openWallet">历史结算记录</button></view><text class="settlement-note">历史金额仅供查询；实际打款由平台审核后通过外部渠道完成。</text></block></view>
+  <view class="settlement-rules"><text class="rules-title">模拟直属奖励来源</text><text class="rule-note-line">收货后生成的模拟来源，周结结果请查看结算记录；不可提现。</text>
+    <text wx:if="{{simulatedDirectLoading}}" class="ledger-detail">正在加载</text><text wx:elif="{{simulatedDirectError}}" class="ledger-detail" bindtap="retrySimulatedDirect">{{simulatedDirectError}}</text><text wx:elif="{{!simulatedDirect.length}}" class="ledger-detail">暂无模拟直属奖励</text>
+    <view wx:for="{{simulatedDirect}}" wx:key="_id" class="rule-row"><text>归属周结 {{item.settlementDate}}</text><text>{{item.amountText}}</text></view>
+    <view wx:if="{{simulatedDirectHasMore && !simulatedDirectLoading && !simulatedDirectError}}" class="load-more" bindtap="moreSimulatedDirect">加载更多</view>
+  </view>
+  <view class="settlement-rules"><text class="rules-title">模拟团队奖励来源</text><text class="rule-note-line">收货后生成的模拟来源，周结结果请查看结算记录；不可提现。</text>
+    <text wx:if="{{simulatedTeamLoading}}" class="ledger-detail">正在加载</text><text wx:elif="{{simulatedTeamError}}" class="ledger-detail" bindtap="retrySimulatedTeam">{{simulatedTeamError}}</text><text wx:elif="{{!simulatedTeam.length}}" class="ledger-detail">暂无模拟团队奖励</text>
+    <view wx:for="{{simulatedTeam}}" wx:key="_id" class="rule-row"><text>归属周结 {{item.settlementDate}}</text><text>{{item.amountText}}</text></view>
+    <view wx:if="{{simulatedTeamHasMore && !simulatedTeamLoading && !simulatedTeamError}}" class="load-more" bindtap="moreSimulatedTeam">加载更多</view>
+  </view>
+  <view class="settlement-rules"><text class="rule-note-line">下方为历史奖励记录，奖励结算尚未开放。</text></view>
   <scroll-view class="reward-tabs" scroll-x enhanced show-scrollbar="{{false}}"><view class="reward-tabs__inner"><text wx:for="{{tabs}}" wx:key="value" class="tab {{activeType === item.value ? 'is-active' : ''}}" data-value="{{item.value}}" bindtap="selectTab">{{item.label}}</text></view></scroll-view>
+  </block>
+  <view wx:if="{{formalMode || releaseExperience}}" class="reward-section-title">奖励明细</view>
   <view wx:if="{{loading}}" class="skeleton"><view></view><view></view><view></view></view>
   <empty-state wx:elif="{{error}}" icon="!" title="收益明细加载失败" description="{{error}}" button-text="重新加载" bind:action="retry" />
   <view wx:elif="{{list.length}}" class="ledger-list">
-    <view wx:for="{{list}}" wx:key="_id" class="ledger-card" data-id="{{item.sourceOrderId}}" bindtap="openOrder"><view class="ledger-main"><view><text class="ledger-name">{{item.typeText}}</text><text class="ledger-detail">{{item.detailText}}</text><text class="ledger-order" wx:if="{{item.sourceOrderNo}}">来源订单 {{item.sourceOrderNo}}</text></view><view class="ledger-right"><text class="ledger-amount">+¥{{item.amountYuan}}</text><text class="ledger-status status--{{item.status}}">{{item.statusText}}</text></view></view><text class="ledger-time">{{item.createdAtText}}</text></view>
+    <view wx:for="{{list}}" wx:key="_id" class="ledger-card" data-id="{{item.sourceOrderId}}" bindtap="openOrder"><view class="ledger-main"><view><text class="ledger-name">{{item.typeText}}</text><text wx:if="{{item.detailText}}" class="ledger-detail">{{item.detailText}}</text><text class="ledger-order" wx:if="{{item.sourceOrderNo}}">来源订单 {{item.sourceOrderNo}}</text></view><view class="ledger-right"><text class="ledger-amount">{{item.amountText || ('+¥' + item.amountYuan)}}</text><text class="ledger-status status--{{item.status}}">{{item.statusText}}</text></view></view><text wx:if="{{item.createdAtText}}" class="ledger-time">{{item.createdAtText}}</text></view>
     <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : '加载更多'}}</view>
   </view>
-  <empty-state wx:else variant="income" title="暂无收益记录" description="奖励结算后会显示在这里" />
+  <empty-state wx:else variant="income" title="{{formalMode || releaseExperience ? '暂无奖励入账' : '暂无历史奖励记录'}}" description="{{formalMode || releaseExperience ? '已结算入账的奖励将在这里显示' : '历史奖励记录仅供查询'}}" />
 </view>

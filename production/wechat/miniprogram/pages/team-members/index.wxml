@@ -1,0 +1,54 @@
+<view class="members-page">
+  <empty-state wx:if="{{error}}" title="团队数据加载失败" description="{{error}}" button-text="重新加载" bind:action="retry"/>
+  <view wx:elif="{{!overview}}" class="skeleton"><view></view><view></view></view>
+  <block wx:else>
+    <view class="heading"><text>团队规模</text><text class="link" bindtap="openInvite">我的推荐 ›</text></view>
+    <view class="member-card scale"><view wx:for="{{overview.countsView}}" wx:key="label"><text class="figure">{{item.value}}</text><text>{{item.label}}</text></view></view>
+    <view class="heading"><text>团队业绩</text><text class="muted">{{overview.identity}}</text></view>
+    <view class="member-card performance">
+      <view><text>终身累计晋级业绩 · L</text><text class="figure">{{overview.l}}</text>
+        <text class="note">{{overview.condition ? '距下一级还差 ' + overview.gap + '，另需' + overview.condition : '已达最高代理等级'}}</text></view>
+      <view><text>本周独立团队业绩 · W</text><text class="figure">{{overview.w}}</text>
+        <text class="note">{{overview.week}} 结算周 · 周二 22:00 截止</text>
+        <text wx:if="{{overview.formal}}" class="link" bindtap="openDetail" data-view="history">查看已封账周 ›</text></view>
+      <view><text>本月独立伞下业绩 · M</text><text class="figure">{{overview.m}}</text><text class="note">{{overview.month}} · {{overview.qualification}}</text></view>
+    </view>
+    <view class="heading"><text>我的团队奖励</text></view>
+    <text wx:if="{{overview.formal}}" class="note">计提按来源周期，入账按钱包记账时间。</text>
+    <view wx:if="{{overview.formal && overview.incomplete}}" class="note">部分收货来源正在核对，相关合计暂缓展示。</view>
+    <view wx:if="{{overview.ledgerOffline}}" class="member-card note">{{overview.testLedgerNote}}</view>
+    <view wx:elif="{{overview.financeUnavailable}}" class="member-card note">奖励来源与账本待核对。<text class="link" bindtap="retry">刷新</text></view>
+    <view wx:elif="{{overview.formal}}" class="reward-grid">
+      <view wx:for="{{overview.cardsView}}" wx:key="type" class="member-card reward" data-type="{{item.type}}" bindtap="openDetail">
+        <text class="reward-name">{{item.name}} ›</text><text class="note">{{item.type}} {{item.rate}}</text>
+        <block wx:if="{{item.type === 'NATIONAL'}}">
+          <text class="figure">{{item.allocatedAmount}}</text><text class="note">本月已分配合计</text>
+          <text>A 池 · {{item.poolA}}</text><text>B 池 · {{item.poolB}}</text>
+        </block>
+        <block wx:else><text class="figure">{{item.accrued}}</text><text class="note">{{item.weekly ? '本周' : '本月'}}计提</text></block>
+        <text>{{item.weekly ? '本周' : '本月'}}入账 {{item.posted}}</text><text>累计入账 {{item.lifetime}}</text>
+      </view>
+    </view>
+    <view class="heading"><text>资金状态</text></view>
+    <view class="member-card"><view class="fund-row" wx:for="{{overview.fundsView}}" wx:key="label"><text>{{item.label}}</text><text>{{item.value}}</text></view>
+      <text wx:if="{{overview.ledgerOffline}}" class="note">{{overview.testLedgerNote}}</text>
+      <text wx:elif="{{overview.financeUnavailable}}" class="note">资金记录待核对，暂缓展示合计。</text></view>
+    <view class="heading"><text>团队成员</text><text class="muted">待生效 {{overview.counts.pending}} 人</text></view>
+    <view class="member-card"><view class="search-row"><input placeholder="昵称或会员编号尾号" value="{{search}}" maxlength="64" confirm-type="search" bindinput="onSearchInput" bindconfirm="searchMembers"/><button bindtap="searchMembers">搜索</button></view>
+      <view class="tabs"><text wx:for="{{scopes}}" wx:key="id" data-id="{{item.id}}" class="{{scope === item.id ? 'selected' : ''}}" bindtap="setScope">{{item.name}}</text></view>
+      <picker range="{{levels}}" value="{{levelIndex}}" bindchange="setLevel"><view class="link">{{levels[levelIndex]}} ﹀</view></picker></view>
+    <view wx:if="{{loading}}" class="load-more">正在读取成员</view>
+    <block wx:else><view wx:for="{{list}}" wx:key="key" class="member-card">
+      <view class="member-head"><image wx:if="{{item.avatarUrl}}" src="{{item.avatarUrl}}" mode="aspectFill"/><view wx:else class="member-avatar">{{item.initials}}</view>
+        <view class="member-main"><view><text class="member-name">{{item.nickname}}</text><text class="level-tag">{{item.identityText}}</text><text wx:if="{{item.inactive}}" class="status-tag">已退出</text></view>
+          <text>{{item.number}} · {{item.pending ? '待生效推荐' : item.relation}}</text></view></view>
+      <block wx:if="{{item.pending}}"><text class="note">邀请人 {{item.inviter}} · {{item.date}} 确认邀请码</text><text class="note">{{item.received ? '已收货，关系待核对' : '尚未首次确认收货'}}</text></block>
+      <block wx:else><text class="note">{{item.date}} 生效 · 直属 {{item.directCount}} 人</text>
+        <text wx:if="{{!overview.ledgerOffline}}" class="note">为我产生 · 待结算 {{item.pendingAmount}} / 已入账 {{item.posted}}</text>
+        <text class="link" bindtap="openDetail" data-key="{{item.key}}" data-at="{{item.boundTime}}" data-number="{{item.number}}">查看成员与来源 ›</text></block>
+    </view><view wx:if="{{!list.length}}" class="member-card note">{{scope === 'pending' ? '暂无符合条件的待生效推荐' : '暂无符合条件的正式成员'}}</view>
+    <view wx:if="{{moreError || hasMore}}" class="load-more" bindtap="retryMore">{{moreError || (loadingMore ? '正在加载' : '加载更多成员')}}</view></block>
+    <view class="member-card team-invite"><text>我的邀请码</text><text class="invite-value">{{overview.inviteCode || '暂不可用'}}</text>
+      <view wx:if="{{overview.inviteCode}}" class="team-actions"><button bindtap="copyInviteCode">复制邀请码</button><button open-type="share">邀请好友</button></view></view>
+  </block>
+</view>

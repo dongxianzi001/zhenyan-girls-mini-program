@@ -1,0 +1,12 @@
+const assert = require("assert");
+const { randomBytes } = require("crypto");
+const { authenticateTimer } = require("../../cloudfunctions/shared/v3-timer-auth");
+const token = randomBytes(32).toString("hex");
+const other = randomBytes(32).toString("hex");
+assert.strictEqual(authenticateTimer({ Type: "Timer", Message: token }, ""), "TIMER_SOURCE_UNVERIFIED");
+assert.strictEqual(authenticateTimer({ Type: "Timer", Message: token }, "short"), "TIMER_SOURCE_UNVERIFIED");
+assert.strictEqual(authenticateTimer({ Type: "Timer", Message: other }, token), "TIMER_TRIGGER_REQUIRED");
+assert.strictEqual(authenticateTimer({ Type: "API", Message: token }, token), "TIMER_TRIGGER_REQUIRED");
+assert.strictEqual(authenticateTimer({ Type: "Timer", Message: token.slice(1) }, token), "TIMER_TRIGGER_REQUIRED");
+assert.strictEqual(authenticateTimer({ Type: "Timer", Message: token }, token), "");
+console.log("Timer authentication rejects missing, malformed and incorrect tokens");

@@ -25,8 +25,8 @@ function getAddress(id) {
   return callAddressApi("get", { addressId: id });
 }
 
-function createAddress(data) {
-  return callAddressApi("create", { address: data || {} });
+function createAddress(data, clientRequestId) {
+  return callAddressApi("create", { address: data || {}, clientRequestId });
 }
 
 function updateAddress(id, data) {
@@ -34,7 +34,10 @@ function updateAddress(id, data) {
 }
 
 function deleteAddress(id) {
-  return callAddressApi("remove", { addressId: id });
+  return callAddressApi("remove", { addressId: id }).then((result) => {
+    if (getSelectedAddressId() === String(id || "").trim()) clearSelectedAddress();
+    return result;
+  });
 }
 
 function setDefaultAddress(id) {

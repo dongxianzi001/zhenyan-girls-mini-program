@@ -6,8 +6,8 @@ const messages = {
   PRODUCT_NOT_FOUND: "商品不存在",
   CATEGORY_CODE_EXISTS: "分类编码已存在",
   INTERNAL_ERROR: "服务暂不可用，请稍后重试"
-  ,TRANSACTION_BUSY: "奖励处理暂时繁忙，可重新补偿"
-  ,TRANSACTION_CONFLICT: "奖励处理暂时繁忙，可重新补偿"
+  ,TRANSACTION_BUSY: "操作繁忙，请稍后重试"
+  ,TRANSACTION_CONFLICT: "操作繁忙，请稍后重试"
 };
 
 export function friendlyError(error, fallback = "操作失败，请稍后重试") {

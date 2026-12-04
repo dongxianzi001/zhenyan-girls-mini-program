@@ -52,6 +52,7 @@ async function settleRewardLedger({ db, ledgerId, createAudit }) {
   const result = await db.runTransaction(async (transaction) => {
     const ledger = await findOne(transaction.collection(LEDGERS), { _id: ledgerId });
     if (!ledger) throw walletError("REWARD_LEDGER_NOT_FOUND", "奖励流水不存在");
+    throw walletError("REWARD_SOURCE_UNVERIFIED", "奖励结算暂未开放，等待资金域核验");
 
     const idempotencyKey = settlementKey(ledger._id);
     const existingRecord = await findOne(transaction.collection(WALLET_RECORDS), { idempotencyKey });
@@ -110,6 +111,7 @@ async function settleRewardLedger({ db, ledgerId, createAudit }) {
 }
 
 async function adjustWallet({ db, userId, direction, amountFen, description, requestId, createAudit }) {
+  throw walletError("REWARD_SOURCE_UNVERIFIED", "钱包调整暂未开放，等待资金域核验");
   if (!userId || !requestId) throw walletError("INVALID_REQUEST", "钱包调整参数无效");
   if (!/^[A-Za-z0-9:_-]{1,100}$/.test(requestId)) throw walletError("INVALID_REQUEST", "调整请求标识无效");
   if (!['IN', 'OUT'].includes(direction)) throw walletError("INVALID_WALLET_DIRECTION", "钱包调整方向无效");

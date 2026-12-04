@@ -1,0 +1,10 @@
+<view class="page">
+  <view class="section card"><text>历史团队数据</text><text>以下数据仅供历史查询，不计入当前晋级业绩或奖励。</text><button bindtap="openV3Growth">查看会员成长</button></view>
+  <view wx:if="{{loading && !hasLoaded}}" class="team-skeleton"><view></view><view></view></view>
+  <empty-state wx:elif="{{error && !hasLoaded}}" icon="!" title="团队信息加载失败" description="{{error}}" button-text="重新加载" bind:action="loadAgentInfo" />
+  <block wx:else>
+    <view class="team-summary card"><view><text class="summary-value">{{identityText}}</text><text class="summary-label">历史身份</text></view><view><text class="summary-value">{{settlementText}}</text><text class="summary-label">历史季度结算等级</text></view></view>
+    <view class="section card metric-card"><text>历史累计团队业绩</text><text class="metric-value">¥{{progress.teamYuan}}</text><text>历史季度团队业绩 ¥{{progress.quarterTeamYuan}}</text><text>历史季度结算口径业绩 ¥{{progress.quarterSettlementYuan}}</text></view>
+    <view class="section note">历史数据按旧业务口径展示，当前会员身份和业绩以成长中心为准。</view>
+  </block>
+</view>

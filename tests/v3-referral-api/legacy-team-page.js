@@ -1,0 +1,16 @@
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+let page, destination;
+global.Page = (definition) => { page = definition; };
+global.wx = { navigateTo: ({ url }) => { destination = url; } };
+require("../../miniprogram/pages/team/index.js");
+page.openV3Growth();
+assert.strictEqual(destination, "/pages/growth-center/index");
+const template = fs.readFileSync(path.join(__dirname, "../../miniprogram/pages/team/index.wxml"), "utf8");
+assert.ok(template.includes("历史团队数据"));
+assert.ok(template.includes("不计入当前晋级业绩或奖励"));
+assert.doesNotMatch(template, /\bV[23]\b/);
+assert.ok(!template.includes("满足任意一项可晋级"));
+assert.ok(!template.includes("SINGLE / SPECIAL"));
+console.log("V2 historical team page labeling tests passed");

@@ -1,3 +1,4 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
 const cloud = require("wx-server-sdk");
 const adminIdentity = require("./adminIdentity");
 const { DEFAULT_AGENT_QUALIFICATION_RULES } = require("./_shared/agent-level");
@@ -78,13 +79,13 @@ async function getSettings(context) {
   return normalizeSettings(await getSettingMap());
 }
 
-async function upsertSetting(key, value) {
-  const result = await db.collection(SETTINGS).where({ key }).limit(1).get();
+async function upsertSetting(key, value, database = db) {
+  const result = await database.collection(SETTINGS).where({ key }).limit(1).get();
   if (result.data[0]) {
-    await db.collection(SETTINGS).doc(result.data[0]._id).update({ data: { value, updatedAt: db.serverDate() } });
+    await database.collection(SETTINGS).doc(result.data[0]._id).update({ data: { value, updatedAt: db.serverDate() } });
     return;
   }
-  await db.collection(SETTINGS).add({ data: { key, value, createdAt: db.serverDate(), updatedAt: db.serverDate() } });
+  await database.collection(SETTINGS).add({ data: { key, value, createdAt: db.serverDate(), updatedAt: db.serverDate() } });
 }
 
 async function updateOperationalSettings(params, context) {
@@ -110,13 +111,53 @@ async function updateOperationalSettings(params, context) {
   return normalizeSettings(await getSettingMap());
 }
 
+// V3 settings updates must not rewrite the historical reward and withdrawal rules.
+async function updateV3OperationalSettings(params, context) {
+  const identity = await assertAdmin(context);
+  const settings = params.settings;
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) throw createBusinessError("INVALID_REQUEST", "设置参数无效");
+  const keys = Object.keys(settings);
+  if (!keys.length || keys.some((key) => !["lowStockThreshold", "thirdPartyPayment"].includes(key))) {
+    throw createBusinessError("INVALID_REQUEST", "设置字段无效");
+  }
+  const updates = [];
+  if (Object.prototype.hasOwnProperty.call(settings, "lowStockThreshold")) updates.push(["lowStockThreshold", normalizeThreshold(settings.lowStockThreshold)]);
+  if (Object.prototype.hasOwnProperty.call(settings, "thirdPartyPayment")) updates.push(["thirdPartyPayment", normalizeThirdPartyPayment(settings.thirdPartyPayment)]);
+  const expected = params.expected;
+  if (!expected || typeof expected !== "object" || Array.isArray(expected) || keys.some((key) => !Object.prototype.hasOwnProperty.call(expected, key))) {
+    throw createBusinessError("INVALID_REQUEST", "缺少原始设置值，请刷新后重试");
+  }
+  await db.runTransaction(async (transaction) => {
+    if (expected !== undefined) {
+      for (const [key] of updates) {
+        const rows = (await transaction.collection(SETTINGS).where({ key }).limit(2).get()).data;
+        if (rows.length > 1) throw createBusinessError("SETTINGS_DUPLICATE", "设置记录异常，请联系管理员");
+        const current = rows[0] && rows[0].value;
+        if (key === "lowStockThreshold") {
+          const number = Number(current);
+          const value = Number.isInteger(number) && number >= 0 ? number : DEFAULT_LOW_STOCK_THRESHOLD;
+          if (value !== normalizeThreshold(expected[key])) throw createBusinessError("SETTINGS_CHANGED", "设置已被修改，请刷新后重试");
+        } else {
+          const value = normalizeThirdPartyPayment(current), original = normalizeThirdPartyPayment(expected[key]);
+          if (value.qrCodeImage !== original.qrCodeImage || value.instructions !== original.instructions) throw createBusinessError("SETTINGS_CHANGED", "设置已被修改，请刷新后重试");
+        }
+      }
+    }
+    for (const [key, value] of updates) await upsertSetting(key, value, transaction);
+  });
+  logSettingAction(identity);
+  return normalizeSettings(await getSettingMap());
+}
+
 exports.main = async (event = {}, context = {}) => {
+  if (!isTestRuntime(process.env, context)) return { success: false, code: "TEST_ENVIRONMENT_REQUIRED", message: "仅允许指定测试环境" };
   try {
     const params = getParams(event);
     let data;
     switch (params.action) {
       case "getSettings": data = await getSettings(context); break;
       case "updateOperationalSettings": data = await updateOperationalSettings(params, context); break;
+      case "updateV3OperationalSettings": data = await updateV3OperationalSettings(params, context); break;
       default: return failure("INVALID_REQUEST", "不支持的请求类型");
     }
     return success(data);

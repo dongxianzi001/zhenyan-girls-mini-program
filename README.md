@@ -1,3 +1,42 @@
+# 臻颜少女微信小程序 · 源码恢复指南
+
+## 从 GitHub 恢复
+
+安装 Git、微信开发者工具和 Node.js。用获授私库读取权限的账号克隆仓库。正式基线发布后，在新的目录执行以下命令。若标签不存在，应先核对备份状态。
+
+```powershell
+git clone https://github.com/dongxianzi001/zhenyan-girls-mini-program.git
+cd zhenyan-girls-mini-program
+git fetch --tags
+git show --no-patch prod-2026-12-04
+git switch -c restore-20261204 prod-2026-12-04
+git fsck --full
+```
+
+## 目录与构建
+
+- `miniprogram/` 为日常开发用的原生小程序，包括页面、服务和包内资源。微信开发者工具选择含 `project.config.json` 的工程根目录。
+- `cloudfunctions/` 为开发工程函数和共用代码。生产部分函数包含 legacy、formal 双入口，开发目录与线上运行包须分别核对。
+- `admin-web/` 为 Vue 管理后台。使用符合该目录 Vite 包 engines 要求的 Node.js，在该目录执行 `npm ci`，本地开发用 `npm run dev`，构建用 `npm run build`。
+- `scripts/`、`tests/`、`docs/business/` 分别存放工程脚本、回归测试及 REV2 业务基线。根目录 `package.json` 列出各项独立测试。
+- 发布源文件保存在备份基线的 `production/wechat/` 与 `production/cloudfunctions/`。前者按正式上传文件保留构建配置，后者按生产函数包目录结构保留入口。恢复前应核对发布文件清单及指纹。
+
+## 依赖、环境与发布
+
+在需要安装依赖的各独立包目录，有 package-lock.json 时运行 `npm ci`。没有锁文件时先对照发布时的依赖版本和云端安装方式，再在隔离目录安装依赖。生产函数运行时以该函数原部署配置为准。
+
+日常开发用独立工作副本执行 `npm run miniprogram:restore-development`，核对 TEST 环境后再编译调试。正式构建脚本为 `npm run miniprogram:prepare-release`。构建目标配置见 `miniprogram/config/`，正式构建的启动可能产生生产会员初始化写入。真机调试使用独立 TEST 工程。
+
+经批准部署云函数时，先备份线上运行包和配置，核对环境、函数名、入口、Node.js 版本、超时、依赖安装方式、触发器和权限。对单个函数先在 TEST 验证，再依据对应生产包单独发布并核验指纹。订单、钱包及推荐系统的旧客户端仍需对应兼容入口。
+
+Git 恢复的是源码。密钥、账户授权、实际业务数据、银行凭据和云存储对象需从各自受控备份恢复。生产数据库结构、索引与安全规则应与经核验的配置清单对照，重新克隆工程无需执行初始化、部署或迁移脚本。
+
+---
+
+## 历史开发说明
+
+以下保留早期开发基线的说明，具体上线范围以对应发布记录为准。
+
 # 臻选美妆小程序
 
 微信原生小程序与 CloudBase 构建的美妆商城。当前完成商品、购物车、地址、订单与管理员测试操作台；微信支付、真实库存扣减和奖励体系尚未接入。

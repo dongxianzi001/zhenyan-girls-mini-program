@@ -213,6 +213,10 @@ async function updateSettlementInTransaction(transaction, db, userId, periodKey,
 }
 
 async function recordPerformanceIfNeeded({ db, order, transaction: providedTransaction, rules: providedRules, transactionRetryOptions }) {
+  const error = identityUpgradeError("V3_PERFORMANCE_NOT_READY");
+  error.message = "V3业绩处理尚未开放，暂时无法确认收货";
+  error.isBusinessError = true;
+  throw error;
   const performanceConfig = getPerformanceConfig(order && order.performanceConfigSnapshot, order && order.rewardConfigSnapshot, order && order.productType);
   if (!performanceConfig.teamPerformanceEligible) {
     return { recorded: false, notEligible: true };
@@ -287,6 +291,10 @@ async function recordPerformanceIfNeeded({ db, order, transaction: providedTrans
 }
 
 async function evaluateIdentityUpgrade({ db, userId }) {
+  const error = identityUpgradeError("V3_PERFORMANCE_NOT_READY");
+  error.message = "V3晋级处理尚未开放";
+  error.isBusinessError = true;
+  throw error;
   const user = await findOne(db.collection(USERS), { _id: userId });
   if (!user) throw identityUpgradeError("IDENTITY_UPGRADE_USER_NOT_FOUND");
   if (user.participantStatus === "INACTIVE") {

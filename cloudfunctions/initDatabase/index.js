@@ -1,3 +1,4 @@
+const { isTestRuntime } = require("./_shared/test-runtime");
 const cloud = require("wx-server-sdk");
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
@@ -81,7 +82,10 @@ async function ensureSystemSettings(summary) {
   summary.created += 1;
 }
 
-exports.main = async () => {
+exports.main = async (_event = {}, context = {}) => {
+  if (!isTestRuntime(process.env, context)) return { success: false, code: "TEST_ENVIRONMENT_REQUIRED", message: "仅允许指定测试环境" };
+  return { success: false, code: "LEGACY_INITIALIZER_DISABLED", message: "旧示例初始化入口已停用" };
+  /* Historical seed logic remains below for reference only. */
   const summary = {
     categories: { created: 0, existing: 0 },
     products: { created: 0, existing: 0 },

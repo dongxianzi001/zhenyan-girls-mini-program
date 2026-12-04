@@ -5,6 +5,7 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..", "..");
 const CLOUD_PATH = path.join(ROOT, "miniprogram", "utils", "cloud.js");
 const USER_PATH = path.join(ROOT, "miniprogram", "services", "user.js");
+const TEST_ENV = "zhenyan-test-d2grtc0azb3718b06";
 
 let passed = 0;
 async function test(name, run) {
@@ -14,6 +15,7 @@ async function test(name, run) {
 }
 function source(file) { return fs.readFileSync(path.join(ROOT, file), "utf8"); }
 function freshCloud(wxValue, appValue) {
+  wxValue.getAccountInfoSync = () => ({ miniProgram: { envVersion: "develop" } });
   global.wx = wxValue;
   global.getApp = () => appValue || null;
   delete require.cache[require.resolve(CLOUD_PATH)];
@@ -56,7 +58,7 @@ function loadServiceWithMocks(serviceName, cloudMock, userMock) {
     const request = cloud.callFunction({ name: "userApi" });
     await Promise.resolve();
     assert.deepStrictEqual(events, []);
-    cloud.initCloudOnce({ valid: true, envId: "test-env" });
+    cloud.initCloudOnce({ valid: true, envId: TEST_ENV });
     await request;
     assert.deepStrictEqual(events, ["init", "call"]);
   });
@@ -69,7 +71,7 @@ function loadServiceWithMocks(serviceName, cloudMock, userMock) {
   await test("3 cloud initialization runs exactly once", async () => {
     let count = 0;
     const cloud = freshCloud({ cloud: { init() { count += 1; } } });
-    const environment = { valid: true, envId: "test-env" };
+    const environment = { valid: true, envId: TEST_ENV };
     await Promise.all([cloud.initCloudOnce(environment), cloud.initCloudOnce(environment)]);
     assert.equal(count, 1);
   });
@@ -80,14 +82,14 @@ function loadServiceWithMocks(serviceName, cloudMock, userMock) {
     const response = new Promise((resolve) => { finish = resolve; });
     const user = loadUserWithCloud({
       getCloudReadyPromise: () => Promise.resolve(),
-      callFunction: () => { count += 1; return response; }
+      callFunction: ({ data }) => { count += 1; return data.action === "ensureUser" ? response : Promise.resolve({ result: { success: true, data: { member: { domain: "V3", userId: "A" } } } }); }
     });
     const first = user.ensureCurrentUserReady();
     const second = user.ensureCurrentUserReady();
     assert.strictEqual(first, second);
     finish({ result: { success: true, data: { user: { _id: "A" } } } });
     await Promise.all([first, second]);
-    assert.equal(count, 1);
+    assert.equal(count, 2);
   });
 
   await test("5 Mine waits for user bootstrap before dashboard", () => {
@@ -109,16 +111,17 @@ function loadServiceWithMocks(serviceName, cloudMock, userMock) {
     let count = 0;
     const user = loadUserWithCloud({
       getCloudReadyPromise: () => Promise.resolve(),
-      callFunction: () => {
+      callFunction: ({ data }) => {
         count += 1;
         if (count === 1) return Promise.reject(new Error("temporary"));
+        if (data.action === "ensureV3Member") return Promise.resolve({ result: { success: true, data: { member: { domain: "V3", userId: "A" } } } });
         return Promise.resolve({ result: { success: true, data: { user: { _id: "A" } } } });
       }
     });
     await assert.rejects(user.ensureCurrentUserReady(), (error) => error.code === "USER_BOOTSTRAP_FAILED");
     const result = await user.ensureCurrentUserReady();
     assert.equal(result.user._id, "A");
-    assert.equal(count, 2);
+    assert.equal(count, 3);
   });
 
   await test("8 App initializes CloudBase before starting user bootstrap", () => {
@@ -128,24 +131,24 @@ function loadServiceWithMocks(serviceName, cloudMock, userMock) {
   });
 
   await test("9 a fresh user bootstrap calls userApi ensureUser", async () => {
-    let request;
+    const requests = [];
     const user = loadUserWithCloud({
       getCloudReadyPromise: () => Promise.resolve(),
-      callFunction: (options) => { request = options; return Promise.resolve({ result: { success: true, data: { user: { _id: "NEW" } } } }); }
+      callFunction: (options) => { requests.push(options); return Promise.resolve(options.data.action === "ensureUser" ? { result: { success: true, data: { user: { _id: "NEW" } } } } : { result: { success: true, data: { member: { domain: "V3", userId: "NEW" } } } }); }
     });
     await user.ensureCurrentUserReady();
-    assert.deepStrictEqual(request, { name: "userApi", data: { action: "ensureUser" } });
+    assert.deepStrictEqual(requests, [{ name: "userApi", data: { action: "ensureUser" } }, { name: "userApi", data: { action: "ensureV3Member" } }]);
   });
 
   await test("10 successful bootstrap is reused for an existing user", async () => {
     let count = 0;
     const user = loadUserWithCloud({
       getCloudReadyPromise: () => Promise.resolve(),
-      callFunction: () => { count += 1; return Promise.resolve({ result: { success: true, data: { user: { _id: "A" } } } }); }
+      callFunction: ({ data }) => { count += 1; return Promise.resolve(data.action === "ensureUser" ? { result: { success: true, data: { user: { _id: "A" } } } } : { result: { success: true, data: { member: { domain: "V3", userId: "A" } } } }); }
     });
     await user.ensureCurrentUserReady();
     await user.ensureCurrentUserReady();
-    assert.equal(count, 1);
+    assert.equal(count, 2);
   });
 
   await test("11 WeChat A and B remain isolated by the shared server identity helper", () => {
@@ -172,10 +175,10 @@ function loadServiceWithMocks(serviceName, cloudMock, userMock) {
     assert.equal(environment.resolveCloudEnvironment("develop").envId, "zhenyan-test-d2grtc0azb3718b06");
   });
 
-  await test("15 trial and release remain locked to production", () => {
+  await test("15 trial and release cannot access any environment", () => {
     const environment = require(path.join(ROOT, "miniprogram", "config", "environment.js"));
-    assert.equal(environment.resolveCloudEnvironment("trial", "anything").environmentName, "production");
-    assert.equal(environment.resolveCloudEnvironment("release", "anything").environmentName, "production");
+    assert.equal(environment.resolveCloudEnvironment("trial", "anything").valid, false);
+    assert.equal(environment.resolveCloudEnvironment("release", "anything").valid, false);
   });
 
   await test("16 develop has no production fallback", () => {

@@ -2,6 +2,8 @@
   <scroll-view class="order-tabs" scroll-x enhanced show-scrollbar="{{false}}" scroll-with-animation scroll-into-view="{{activeTabId}}">
     <view class="order-tabs__inner"><text wx:for="{{tabs}}" wx:key="value" id="order-tab-{{item.value || 'all'}}" class="tab {{activeStatus === item.value ? 'is-active' : ''}}" bindtap="selectTab" data-status="{{item.value}}">{{item.label}}</text></view>
   </scroll-view>
+  <navigator wx:if="{{historyAvailable && !historyOnly}}" class="history-entry" url="/pages/order-list/index?history=1">历史订单 ›</navigator>
+  <view wx:if="{{historyOnly}}" class="history-note">在详情中查看旧单状态，如需帮助请联系商家。</view>
   <view wx:if="{{loading}}" class="status-box">正在加载订单</view>
   <view wx:elif="{{error}}" class="status-box status-box--error" bindtap="loadOrders">{{error}}，点击重试</view>
   <block wx:elif="{{orders.length}}">
@@ -14,13 +16,13 @@
         <view class="product-price"><text>¥{{product.priceYuan}}</text><text>x{{product.quantity}}{{product.saleUnit}}</text></view>
       </view>
       <view class="order-foot"><text>{{item.statusNote}}</text><text>共{{item.totalQuantity}}{{item.quantityUnit}}，应付 <text class="amount">¥{{item.payAmountYuan}}</text></text></view>
-      <view class="order-actions">
+      <view wx:if="{{!historyOnly}}" class="order-actions">
         <button wx:if="{{item.canCancel}}" class="list-action list-action--secondary" disabled="{{actionLoadingId === item._id}}" catchtap="cancelOrder" data-id="{{item._id}}">取消订单</button>
-        <button wx:if="{{item.canPay}}" class="list-action" catchtap="payOrder" data-id="{{item._id}}">立即支付</button>
+        <button wx:if="{{item.canPay}}" class="list-action" catchtap="payOrder" data-id="{{item._id}}">{{item.fundDomain === 'FORMAL' && item.isTestData === false ? '付款申报' : '测试付款申报'}}</button>
         <button wx:if="{{item.canConfirmReceipt}}" class="list-action" loading="{{actionLoadingId === item._id}}" disabled="{{actionLoadingId === item._id}}" catchtap="confirmReceipt" data-id="{{item._id}}">确认收货</button>
       </view>
     </view>
-    <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : '加载更多'}}</view>
+    <view wx:if="{{hasMore}}" class="load-more" bindtap="loadMore">{{loadingMore ? '正在加载' : (moreError || '加载更多')}}</view>
   </block>
-  <empty-state wx:else title="暂无订单" description="下单后的订单会显示在这里" />
+  <empty-state wx:else title="{{historyOnly ? '暂无历史订单' : '暂无订单'}}" description="{{historyOnly ? '' : '下单后的订单会显示在这里'}}" />
 </view>

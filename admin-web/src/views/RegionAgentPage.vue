@@ -32,8 +32,8 @@ onMounted(load);
 
 <template>
   <section class="page-shell">
-    <PageHeader title="历史区域负责人" description="仅用于 V1 地理区域奖励查询与审计，不影响 V2.1 团队伞下奖励。" />
-    <el-alert class="section-alert" title="V2.1 新订单不再按收货地址匹配区域负责人。本页面为只读历史审计入口。" type="warning" :closable="false" show-icon />
+    <PageHeader title="历史区域负责人" description="仅供旧地理区域奖励查询与审计，不用于 V3 奖励计算。" />
+    <el-alert class="section-alert" title="本页面为只读历史审计入口；V3 不使用旧地域奖励或固定伞下奖励。" type="warning" :closable="false" show-icon />
     <div class="toolbar-card"><div class="toolbar">
       <el-select v-model="filters.regionLevel" placeholder="全部区域级别" style="width: 150px"><el-option v-for="item in levels" :key="item.value || 'all'" :label="item.label" :value="item.value" /></el-select>
       <el-select v-model="filters.status" placeholder="全部状态" style="width: 130px"><el-option v-for="item in statuses" :key="item.value || 'all'" :label="item.label" :value="item.value" /></el-select>
